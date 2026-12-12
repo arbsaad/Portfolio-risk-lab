@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 from portfolio_risk.errors import PortfolioRiskError
@@ -148,11 +148,6 @@ PRESETS: dict[str, ReportStyle] = {
 def preset(name: str) -> ReportStyle:
     """The named preset, or Classic for an unknown name."""
     return PRESETS.get(name, PRESETS["Classic"])
-
-
-def with_changes(style: ReportStyle, **changes: Any) -> ReportStyle:
-    """A validated copy. A changed style is no longer the preset it started from."""
-    return replace(style, **changes)
 
 
 # ------------------------------------------------------------------------------- JSON
