@@ -7,6 +7,8 @@ Nothing is repaired silently: every dropped row or rescaled weight appears in a 
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 import pandas as pd
 
@@ -176,7 +178,7 @@ def _is_float(dtype: np.dtype[np.generic] | pd.api.extensions.ExtensionDtype) ->
 
 def _day(label: object) -> str:
     """Format a date-index label as ``YYYY-MM-DD`` for use in messages."""
-    return str(pd.Timestamp(label).date())  # type: ignore[arg-type]
+    return str(pd.Timestamp(cast("pd.Timestamp", label)).date())
 
 
 def infer_periods_per_year(index: pd.DatetimeIndex) -> int | None:
