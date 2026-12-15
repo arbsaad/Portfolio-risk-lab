@@ -1,5 +1,9 @@
 # Portfolio Performance & Risk Lab
 
+[![CI](https://github.com/exfps/Portfolio-risk-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/exfps/Portfolio-risk-lab/actions/workflows/ci.yml)
+![Python 3.12 to 3.15](https://img.shields.io/badge/python-3.12%20to%203.15-blue)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
+
 A Python library, with a local web interface, for measuring the performance and risk of a
 multi-asset portfolio from price and weight files. It computes returns, volatility,
 risk-adjusted ratios, drawdowns, Value at Risk, concentration, risk contribution and
@@ -21,14 +25,15 @@ git clone https://github.com/exfps/portfolio-risk-lab.git
 cd portfolio-risk-lab
 python -m venv .venv
 source .venv/bin/activate          # Windows (PowerShell): .venv\Scripts\Activate.ps1
-python -m pip install -e ".[app]"
+python -m pip install -e ".[app,data]"
 portfolio-risk-lab
 ```
 
 A browser tab opens at `http://localhost:8501` showing the synthetic sample portfolio. Switch
 the sidebar to **Upload CSV files** to analyse your own prices and weights. If the
 `portfolio-risk-lab` command is not found, `python -m portfolio_risk` does the same thing.
-Stop the app with Ctrl+C in the terminal.
+Stop the app with Ctrl+C in the terminal. The `data` extra adds price download from Yahoo
+Finance; leave it out (`".[app]"`) and the *Search and download* option is hidden.
 
 ![Overview](screenshots/overview.png)
 
@@ -177,9 +182,11 @@ For development, install `".[dev]"` instead. The interface needs Streamlit 1.58 
 | `confidence_levels` | (0.95, 0.99) | VaR and CVaR levels |
 | `min_observations` | 60 | Fewest returns accepted |
 
-The only environment variable is `PORTFOLIO_RISK_DISABLE_DOWNLOAD=1`, which hides the price
-download source (useful for a hosted demo). `.env.example` documents it. No API key is ever read
-from the environment or a file: the screenshot-import key is typed into the page and kept in
+Three environment variables are read, all optional and all documented in `.env.example`:
+`PORTFOLIO_RISK_DISABLE_DOWNLOAD=1` hides the price download, `PORTFOLIO_RISK_DISABLE_IMPORT=1`
+hides the screenshot import (both useful for a hosted demo), and `PORTFOLIO_RISK_VISION_BASE_URL`
+points the screenshot import at a local test server. No API key is ever read from the
+environment or a file: the screenshot-import key is typed into the page and kept in
 memory for the session. The interface exposes the same settings as `AnalysisConfig` in its sidebar. Its colours
 are set in `.streamlit/config.toml` and `src/portfolio_risk/ui/theme.py`.
 
@@ -242,7 +249,7 @@ python -m pytest --cov
 ruff check . && ruff format --check . && mypy
 ```
 
-The suite has 524 tests. Each metric is checked against a value worked by hand (the working is
+The suite has 529 tests. Each metric is checked against a value worked by hand (the working is
 in the test and in [docs/methodology.md](docs/methodology.md)), against properties that must
 always hold (contributions sum to 1, CVaR is at least VaR, drawdown is within [-1, 0]), and
 against malformed input. Reports are checked by reading the generated PDF and workbook back.
@@ -252,7 +259,8 @@ interface tests exercise it. `scripts/browser_check.py` is an optional end-to-en
 drives the running app in Chromium; it needs `pip install playwright` and
 `python -m playwright install chromium`. It was last run on Linux with Python 3.13 before the
 0.2 views were added; `scripts/capture_screenshots.py` drives the newer views in a real browser.
-Windows has not been tested on real hardware; CI runs the tests on Windows as well as Linux.
+Windows has not been tested on real hardware; CI runs the tests on Windows and Linux with
+Python 3.12, 3.13, 3.14 and 3.15.
 
 ## Roadmap
 

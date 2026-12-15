@@ -40,12 +40,29 @@ All notable changes are recorded here. The format follows
   resent to another address.
 - `assert` statements used for type narrowing replaced by explicit errors.
 - `docs/audit.md`: findings of the self-review.
+- Ticker box: a ticker typed (or removed) by hand was undone when another ticker was then added
+  from search or the default list.
+- Downloads now include the chosen end date. yfinance treats the end date as exclusive, so the
+  last day, and today by default, was missing.
+- *Search and download* is hidden when the `yfinance` package is not installed, instead of
+  failing on the first click.
+- The launcher's install hint no longer names the PyPI package `portfolio-risk-lab`, which is an
+  unrelated project; it gives the source-checkout command.
+- The screenshot-import client closes HTTP error responses after reading them (three tests
+  failed on Python 3.15 because of the unclosed response).
+- Type errors under current mypy and pandas-stubs, which stopped CI before the tests ran.
+- The six headline figures wrap onto a second row in a narrow window instead of overlapping.
 
 ### Changed in 0.2.0
 
 - Quieter interface: headline figures without boxes, hairline-framed charts and tables.
 - Table builders moved out of the Streamlit views into `ui/*_tables.py`, so reports can share them.
 - The workbook's default contents now include an alpha-decay sheet.
+- CI tests Python 3.12 to 3.15 on Linux and Windows, with actions that run on Node 24.
+- Dependabot opens weekly dependency update pull requests for pip and GitHub Actions.
+- The Assumptions tab describes currency handling for downloaded prices and links to the
+  methodology online.
+- The README Quick start installs the `data` extra, so price download works out of the box.
 
 ### Added
 

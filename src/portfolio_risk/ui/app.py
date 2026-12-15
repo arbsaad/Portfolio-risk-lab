@@ -73,6 +73,7 @@ FREQUENCIES = {
     1: "1: annual",
 }
 CONFIDENCE_OPTIONS = (90.0, 95.0, 97.5, 99.0)
+METHODOLOGY_URL = "https://github.com/exfps/Portfolio-risk-lab/blob/main/docs/methodology.md"
 
 
 # Newer Streamlit can render only the selected tab. Older versions render every tab each time,
@@ -530,11 +531,12 @@ def _render_assumptions(result: AnalysisResult) -> None:
 - **Risk-free rate:** {config.risk_free_annual:.2%} annual{rf_note}.
   **Minimum acceptable return:** {config.mar_annual:.2%} annual.
 - **VaR and CVaR:** positive one-period losses. Historical uses linear-interpolated quantiles.
-- **Prices:** assumed to be in one currency and adjusted for splits and dividends. This is
-  not checked.
+- **Prices:** assumed to be adjusted for splits and dividends. Uploaded files are assumed to be
+  in one currency, which is not checked. Downloaded prices are converted to the base currency
+  you chose, or flagged with a warning when their currencies differ.
 
-Full definitions and limitations are in `docs/methodology.md`. These figures describe the
-history you supplied. They are not predictions or investment advice.
+Full definitions and limitations are in the [methodology]({METHODOLOGY_URL}). These figures
+describe the history you supplied. They are not predictions or investment advice.
 """
     )
 
