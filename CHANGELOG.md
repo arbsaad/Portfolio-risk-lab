@@ -16,6 +16,13 @@ All notable changes are recorded here. The format follows
 - Stress tests (`portfolio_risk.stress`) and a Stress tab: the cost of a fall in one holding or,
   with a benchmark, in the market through each holding's beta, in percent and in money; the
   worst single periods, calendar weeks and months.
+- Reports read in plain words: page 1 of the PDF and the Excel Summary sheet open with a short
+  summary written from the figures (return, benchmark and beta, deepest fall and recovery, the
+  holding with the most risk, a VaR sentence), the benchmark's value under each headline figure,
+  and a holdings table with weight, annual return and share of risk.
+- A Stress tests report section (PDF pages and an Excel sheet) using the fall and portfolio value
+  set in the Stress tab.
+- A report title and an optional "Prepared for" line, set under *Export report*.
 - Default list of 25 stocks and 12 index funds (symbols only).
 - Monte Carlo projection (`portfolio_risk.simulation`): Gaussian, Student-t, historical-bootstrap
   and block-bootstrap models, rebalancing, transaction costs, seeded runs, per-path and

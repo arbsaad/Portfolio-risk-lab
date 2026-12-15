@@ -22,30 +22,31 @@ def holding_shocks(weights: pd.Series, shock: float) -> pd.Series:
     return (weights * shock).rename("portfolio_change")
 
 
-def market_shock(
-    asset_returns: pd.DataFrame, benchmark_returns: pd.Series, weights: pd.Series, shock: float
-) -> pd.DataFrame:
-    """Each holding's beta to the benchmark, its estimated move and its share of the total.
-
-    ``beta_i = cov(r_i, r_b) / var(r_b)`` from the same returns as the analysis. The portfolio
-    change is ``sum(w_i * beta_i) * shock``, the portfolio beta times the shock.
-    """
-    b = finite_values(benchmark_returns, minimum=3, statistic="Market shock")
+def asset_betas(asset_returns: pd.DataFrame, benchmark_returns: pd.Series) -> pd.Series:
+    """Each asset's beta to the benchmark, ``cov(r_i, r_b) / var(r_b)``."""
+    b = finite_values(benchmark_returns, minimum=3, statistic="Asset betas")
     if is_constant(b):
         raise DataValidationError("The benchmark has constant returns, so betas are undefined.")
-    names = list(weights.index)
-    matrix = asset_returns.loc[:, names].to_numpy(dtype=np.float64)
+    matrix = asset_returns.to_numpy(dtype=np.float64)
     centred = matrix - matrix.mean(axis=0)
     betas = (centred.T @ (b - b.mean())) / (len(b) - 1) / float(b.var(ddof=1))
-    moves = betas * shock
+    return pd.Series(betas, index=asset_returns.columns, name="beta")
+
+
+def market_shock(betas: pd.Series, weights: pd.Series, shock: float) -> pd.DataFrame:
+    """Each holding's estimated move in a market fall of ``shock`` and its share of the total.
+
+    A holding moves by ``beta_i * shock``; the portfolio changes by ``sum(w_i * beta_i) * shock``,
+    the portfolio beta times the shock.
+    """
+    moves = betas.reindex(weights.index) * shock
     return pd.DataFrame(
         {
-            "weight": weights.to_numpy(dtype=np.float64),
-            "beta": betas,
+            "weight": weights,
+            "beta": betas.reindex(weights.index),
             "holding_move": moves,
-            "portfolio_change": weights.to_numpy(dtype=np.float64) * moves,
-        },
-        index=weights.index,
+            "portfolio_change": weights * moves,
+        }
     )
 
 

@@ -7,7 +7,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from portfolio_risk.errors import DataValidationError
-from portfolio_risk.stress import holding_shocks, market_shock, worst_periods
+from portfolio_risk.stress import asset_betas, holding_shocks, market_shock, worst_periods
 
 
 def test_holding_shock_is_weight_times_shock() -> None:
@@ -21,7 +21,9 @@ def test_market_shock_scales_each_holding_by_its_beta() -> None:
     # Half in each and a 10% market fall: moves -20% and -5%, portfolio -12.5% (beta 1.25).
     bench = pd.Series([0.01, -0.02, 0.015, -0.005, 0.03])
     assets = pd.DataFrame({"A": 2 * bench, "B": 0.5 * bench + 0.001})
-    out = market_shock(assets, bench, pd.Series({"A": 0.5, "B": 0.5}), -0.10)
+    betas = asset_betas(assets, bench)
+    assert betas.tolist() == pytest.approx([2.0, 0.5])
+    out = market_shock(betas, pd.Series({"A": 0.5, "B": 0.5}), -0.10)
     assert out["beta"].tolist() == pytest.approx([2.0, 0.5])
     assert out["holding_move"].tolist() == pytest.approx([-0.20, -0.05])
     assert out["portfolio_change"].sum() == pytest.approx(-0.125)
@@ -30,7 +32,7 @@ def test_market_shock_scales_each_holding_by_its_beta() -> None:
 def test_market_shock_needs_a_moving_benchmark() -> None:
     flat = pd.Series([0.01, 0.01, 0.01])
     with pytest.raises(DataValidationError, match="constant"):
-        market_shock(pd.DataFrame({"A": [0.1, 0.2, 0.3]}), flat, pd.Series({"A": 1.0}), -0.1)
+        asset_betas(pd.DataFrame({"A": [0.1, 0.2, 0.3]}), flat)
 
 
 # Two calendar weeks. Week 1 (6-10 Jan 2025): -1%, -2%, then flat: 0.99 * 0.98 - 1 = -2.98%.
@@ -67,7 +69,7 @@ def _tab(benchmark: str | None) -> None:
     prices = generate_sample_prices()
     prices = prices if benchmark else prices.drop(columns=BENCHMARK)
     result = analyse(prices, sample_weights(), benchmark=BENCHMARK if benchmark else None)
-    stress_view.render(result, prices, BENCHMARK if benchmark else None)
+    stress_view.render(result, BENCHMARK if benchmark else None)
 
 
 def test_stress_tab_shows_shocks_and_worst_periods() -> None:

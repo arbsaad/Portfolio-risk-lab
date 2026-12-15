@@ -94,10 +94,12 @@ Implemented:
 - Default list: 25 stocks (US, a few global US listings, and five Saudi names) and 12 index
   funds, chosen from a picker in the sidebar. The list holds symbols only, no prices, and the
   symbols have not been checked against the live service from the build environment.
-- PDF report and Excel workbook (summary, performance, risk, correlation, benchmark, tearsheet,
-  comparison, Monte Carlo, alpha decay, assumptions; vector PDF charts, native Excel charts),
-  built only when you click the download button. Each states the data source, assumptions and a
-  not-advice notice.
+- PDF report and Excel workbook (summary, performance, risk, stress tests, correlation,
+  benchmark, tearsheet, comparison, Monte Carlo, alpha decay, assumptions; vector PDF charts,
+  native Excel charts), built only when you click the download button. Page 1 opens with a short
+  plain-language summary, the benchmark beside each headline figure and the holdings. Each report
+  can carry your own title and a "Prepared for" line, and states the data source, assumptions and
+  a not-advice notice.
 - Theme customiser: four presets, a custom accent colour (automatically lightened if its contrast
   against the background is too low), three text sizes, colour-blind-safe chart lines and a line
   width, kept in the page address so a bookmark restores it. Exports use a print-safe accent.
@@ -254,7 +256,7 @@ python -m pytest --cov
 ruff check . && ruff format --check . && mypy
 ```
 
-The suite has 548 tests. Each metric is checked against a value worked by hand (the working is
+The suite has 554 tests. Each metric is checked against a value worked by hand (the working is
 in the test and in [docs/methodology.md](docs/methodology.md)), against properties that must
 always hold (contributions sum to 1, CVaR is at least VaR, drawdown is within [-1, 0]), and
 against malformed input. Reports are checked by reading the generated PDF and workbook back.

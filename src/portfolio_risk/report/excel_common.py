@@ -41,7 +41,8 @@ def paragraph(
     cell.alignment = Alignment(wrap_text=True, vertical="top")
     if font is not None:
         cell.font = font
-    ws.row_dimensions[row].height = 15 * max(1, math.ceil(len(text) / 110))
+    # About 125 characters fit across the summary sheet's merged columns A to F.
+    ws.row_dimensions[row].height = 15 * max(1, math.ceil(len(text) / 125))
 
 
 def widths(ws: Worksheet, widths: dict[str, float]) -> None:

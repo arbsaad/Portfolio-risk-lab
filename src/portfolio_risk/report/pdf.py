@@ -97,6 +97,11 @@ def _render(
             st["sub"],
         ),
         Paragraph(escape(f"Generated {meta.generated:%Y-%m-%d %H:%M} UTC"), st["sub"]),
+        *(
+            [Paragraph(escape(f"Prepared for {meta.prepared_for}"), st["sub"])]
+            if meta.prepared_for
+            else []
+        ),
         Spacer(1, 8),
     ]
     for key in chosen:

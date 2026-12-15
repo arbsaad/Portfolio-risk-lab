@@ -16,6 +16,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from portfolio_risk.analysis import AnalysisResult
+from portfolio_risk.drawdown import summarise_drawdowns
 from portfolio_risk.report import excel_sections
 from portfolio_risk.report.excel_common import (
     DATE,
@@ -32,8 +33,15 @@ from portfolio_risk.report.inputs import ReportInputs, resolve
 from portfolio_risk.report.look import make_look, use
 from portfolio_risk.report.meta import ASSUMPTIONS, DISCLAIMER, ReportMeta
 from portfolio_risk.report.style import ReportStyle
-from portfolio_risk.returns import REBALANCING_NOTES
+from portfolio_risk.returns import (
+    REBALANCING_NOTES,
+    annualised_return,
+    total_return,
+    wealth_index,
+)
+from portfolio_risk.risk import annualised_volatility, sharpe_ratio, sortino_ratio
 from portfolio_risk.ui import formatting
+from portfolio_risk.ui.narrative import summary_sentences
 
 
 def _summary(wb: Workbook, result: AnalysisResult, meta: ReportMeta, accent: str) -> None:
@@ -43,6 +51,7 @@ def _summary(wb: Workbook, result: AnalysisResult, meta: ReportMeta, accent: str
     ws.title = "Summary"
     title(ws, meta.title, accent)
     facts = [
+        *([("Prepared for", meta.prepared_for)] if meta.prepared_for else []),
         ("Period", f"{formatting.day(result.start)} to {formatting.day(result.end)}"),
         ("Observations", result.observations),
         ("Periods per year", result.config.periods_per_year),
@@ -54,7 +63,13 @@ def _summary(wb: Workbook, result: AnalysisResult, meta: ReportMeta, accent: str
         ws.cell(row=i, column=1, value=label).font = Font(color="666666")
         ws.cell(row=i, column=2, value=value).alignment = Alignment(horizontal="left")
     row = 3 + len(facts) + 1
-    header(ws, row, ["Metric", "Value"], accent)
+    ws.cell(row=row, column=1, value="Summary").font = Font(bold=True, color=accent)
+    for text in summary_sentences(result):
+        row += 1
+        paragraph(ws, row, text)
+    row += 2
+    bench = result.benchmark_returns
+    header(ws, row, ["Metric", "Value", *(["Benchmark"] if bench is not None else [])], accent)
     p = result.performance
     metrics: list[tuple[str, float, str]] = [
         ("Total return", p.total_return, PCT),
@@ -66,11 +81,24 @@ def _summary(wb: Workbook, result: AnalysisResult, meta: ReportMeta, accent: str
         ("Concentration (HHI)", result.hhi, "0.000"),
         ("Effective number of positions", result.effective_positions, RATIO),
     ]
+    bench_values = _benchmark_metrics(result) if bench is not None else []
     for i, (label, value, fmt) in enumerate(metrics, start=row + 1):
         ws.cell(row=i, column=1, value=label)
         cell = ws.cell(row=i, column=2, value=number(value))
         cell.number_format = fmt
+        if i - row - 1 < len(bench_values):
+            other = ws.cell(row=i, column=3, value=number(bench_values[i - row - 1]))
+            other.number_format = fmt
     row += len(metrics) + 2
+    header(ws, row, ["Holding", "Weight", "Return (ann.)", "Share of risk"], accent)
+    held = result.asset_table[result.asset_table["weight"] > 0].sort_values(
+        "weight", ascending=False
+    )
+    for i, (name, line) in enumerate(held.iterrows(), start=row + 1):
+        ws.cell(row=i, column=1, value=str(name))
+        for col, key in enumerate(("weight", "annualised_return", "risk_contribution"), start=2):
+            ws.cell(row=i, column=col, value=number(float(line[key]))).number_format = PCT
+    row += len(held) + 2
     ws.cell(row=row, column=1, value="Assumptions").font = Font(bold=True, color=accent)
     rf = f"Risk-free rate {result.config.risk_free_annual:.2%} annual"
     rf += (
@@ -87,6 +115,22 @@ def _summary(wb: Workbook, result: AnalysisResult, meta: ReportMeta, accent: str
         note_row += 1
         paragraph(ws, note_row, f"Warning: {text}", font=Font(color="B5523B"))
     widths(ws, {"A": 34, "B": 30, "C": 14, "D": 14, "E": 14, "F": 14})
+
+
+def _benchmark_metrics(result: AnalysisResult) -> list[float]:
+    """The benchmark's headline figures, in the order of the Summary sheet's metrics."""
+    bench = result.benchmark_returns
+    if bench is None:
+        return []
+    cfg, ppy = result.config, result.config.periods_per_year
+    return [
+        total_return(bench),
+        annualised_return(bench, ppy),
+        annualised_volatility(bench, ppy),
+        sharpe_ratio(bench, cfg.risk_free_per_period, ppy),
+        sortino_ratio(bench, cfg.mar_per_period, ppy),
+        summarise_drawdowns(wealth_index(bench, start=result.start)).max_drawdown,
+    ]
 
 
 def _series_sheet(wb: Workbook, result: AnalysisResult, accent: str) -> Worksheet:
@@ -344,6 +388,8 @@ def _build(
         _performance(wb, result, series, accent)
     if "risk" in chosen:
         _risk(wb, result, accent)
+    if "stress" in chosen:
+        excel_sections.stress_sheet(wb, result, inputs, accent)
     if "correlation" in chosen:
         _correlation(wb, result, accent)
     if "benchmark" in chosen:

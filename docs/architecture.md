@@ -77,6 +77,8 @@ src/portfolio_risk/
     ├── style.css      stylesheet template; dollar-prefixed names are filled from theme.py
     ├── styles.py      builds the stylesheet and embeds the bundled font (fonts/) as data URIs
     ├── formatting.py  result objects to display tables (percent, n/a for non-finite)
+    ├── narrative.py   plain-language summary sentences for page 1 of the reports
+    ├── stress_tables.py  stress tables shared by the Stress tab and the reports
     ├── market.py      sidebar for searching and downloading prices; output is CSV bytes
     ├── inputs.py      weights table to and from a Series
     └── theme.py       palette constants, mirrored in .streamlit/config.toml (a test enforces this)

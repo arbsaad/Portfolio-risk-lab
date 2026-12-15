@@ -31,8 +31,15 @@ from portfolio_risk.report.pdf_parts import (
 )
 from portfolio_risk.returns import REBALANCING_NOTES
 from portfolio_risk.tearsheet import calendar_years, monthly_table, tearsheet_table
-from portfolio_risk.ui import compare_tables, decay_tables, formatting, simulation_tables
+from portfolio_risk.ui import (
+    compare_tables,
+    decay_tables,
+    formatting,
+    simulation_tables,
+    stress_tables,
+)
 from portfolio_risk.ui import tearsheet_tables as ts_tables
+from portfolio_risk.ui.narrative import summary_sentences
 
 CHART_W = CONTENT_W
 GOLD = HexColor("#9A7B2F")
@@ -63,9 +70,52 @@ def _wide(frame: pd.DataFrame, accent: Color, first: float = 0.34) -> Table:
 
 
 def summary(c: Context) -> Story:
-    story: Story = [metric_cards(c.result, c.accent)]
-    for note in c.result.warnings:
+    r = c.result
+    story: Story = [metric_cards(r, c.accent), Paragraph("Summary", c.styles["h"])]
+    for text in summary_sentences(r):
+        story += [Paragraph(escape(text), c.styles["body"]), Spacer(1, 3)]
+    story += [
+        Paragraph("Holdings", c.styles["h"]),
+        _wide(formatting.holdings_frame(r), c.accent, first=0.4),
+    ]
+    for note in r.warnings:
         story += [Spacer(1, 4), Paragraph(escape(f"Warning: {note}"), c.styles["warn"])]
+    return story
+
+
+def stress(c: Context) -> Story:
+    r, shock, value = c.result, c.inputs.stress_shock, c.inputs.stress_value
+    story: Story = [
+        KeepTogether(
+            [
+                Paragraph(escape(f"Stress test: one holding falls by {-shock:.0%}"), c.styles["h"]),
+                _wide(stress_tables.holding_frame(r, shock, value), c.accent),
+            ]
+        )
+    ]
+    market = stress_tables.market_frame(r, shock, value)
+    if market is not None:
+        story.append(
+            KeepTogether(
+                [
+                    Paragraph(
+                        escape(f"Stress test: the market falls by {-shock:.0%}"), c.styles["h"]
+                    ),
+                    _wide(market, c.accent, first=0.28),
+                    c.note(stress_tables.MARKET_NOTE),
+                ]
+            )
+        )
+    for grouping, title in stress_tables.WORST.items():
+        story += [
+            KeepTogether(
+                [
+                    Paragraph(escape(title), c.styles["h"]),
+                    _wide(stress_tables.worst_frame(r, grouping, value), c.accent, first=0.5),
+                ]
+            )
+        ]
+    story.append(c.note("Shocks are instant and linear: they show exposure, not likelihood."))
     return story
 
 
@@ -74,9 +124,13 @@ def performance(c: Context) -> Story:
     return [
         *c.head("Wealth index (start = 1)"),
         line_chart(r.wealth, c.accent, width=CHART_W, height=150, percent=False, fill=False),
-        Paragraph("Drawdown", c.styles["h"]),
-        line_chart(
-            r.drawdowns, look().negative, width=CHART_W, height=110, percent=True, fill=True
+        KeepTogether(
+            [
+                Paragraph("Drawdown", c.styles["h"]),
+                line_chart(
+                    r.drawdowns, look().negative, width=CHART_W, height=110, percent=True, fill=True
+                ),
+            ]
         ),
         Paragraph("Drawdown details", c.styles["h"]),
         data_table(
@@ -302,6 +356,7 @@ BUILDERS = {
     "summary": summary,
     "performance": performance,
     "risk": risk,
+    "stress": stress,
     "correlation": correlation,
     "benchmark": benchmark,
     "tearsheet": tearsheet,

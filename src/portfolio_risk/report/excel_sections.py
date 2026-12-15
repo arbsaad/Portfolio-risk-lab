@@ -1,4 +1,4 @@
-"""Excel sheets for the tearsheet, comparison, Monte Carlo and alpha decay sections."""
+"""Excel sheets for the tearsheet, comparison, stress, Monte Carlo and alpha decay sections."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from portfolio_risk.drawdown import drawdown_periods
 from portfolio_risk.report.excel_common import DATE, PCT, PCT1, RATIO, header, number, title, widths
 from portfolio_risk.report.inputs import ReportInputs
 from portfolio_risk.report.look import look
+from portfolio_risk.stress import holding_shocks, market_shock, worst_periods
 from portfolio_risk.tearsheet import (
     RELATIVE_ROWS,
     ROWS,
@@ -294,3 +295,66 @@ def alpha_decay_sheet(
         ws.cell(row=row, column=9, value=cell.n_history)
         row += 1
     widths(ws, {"A": 26, "B": 10, "C": 14, "D": 14, "E": 14, "F": 12, "G": 16, "H": 20, "I": 16})
+
+
+def stress_sheet(wb: Workbook, result: AnalysisResult, inputs: ReportInputs, accent: str) -> None:
+    """Holding and market shocks and the worst periods, as numbers."""
+    ws = wb.create_sheet("Stress")
+    shock, value = inputs.stress_shock, inputs.stress_value
+    amount = ["Amount"] if value is not None else []
+    weights = result.weights[result.weights > 0]
+    _section_title(ws, 1, f"One holding falls by {-shock:.0%}", accent)
+    header(ws, 2, ["Holding", "Weight", "Portfolio change", *amount], accent)
+    row = 3
+    changes = holding_shocks(weights, shock).sort_values()
+    for name, weight, change in zip(changes.index, weights[changes.index], changes, strict=True):
+        values = [float(weight), change, *([change * value] if value is not None else [])]
+        ws.cell(row=row, column=1, value=str(name))
+        for col, v in enumerate(values, start=2):
+            ws.cell(row=row, column=col, value=number(v)).number_format = (
+                "#,##0" if col == 4 else PCT
+            )
+        row += 1
+    if "beta" in result.asset_table:
+        row += 1
+        _section_title(ws, row, f"The market falls by {-shock:.0%} (through each beta)", accent)
+        header(
+            ws, row + 1, ["Holding", "Beta", "Holding move", "Portfolio change", *amount], accent
+        )
+        market = market_shock(result.asset_table["beta"], weights, shock)
+        row += 2
+        for name, line in market.iterrows():
+            ws.cell(row=row, column=1, value=str(name))
+            ws.cell(row=row, column=2, value=number(float(line["beta"]))).number_format = RATIO
+            ws.cell(
+                row=row, column=3, value=number(float(line["holding_move"]))
+            ).number_format = PCT
+            change = float(line["portfolio_change"])
+            ws.cell(row=row, column=4, value=number(change)).number_format = PCT
+            if value is not None:
+                ws.cell(row=row, column=5, value=number(change * value)).number_format = "#,##0"
+            row += 1
+        total = float(market["portfolio_change"].sum())
+        ws.cell(row=row, column=1, value="Portfolio").font = Font(bold=True)
+        ws.cell(row=row, column=4, value=number(total)).number_format = PCT
+        if value is not None:
+            ws.cell(row=row, column=5, value=number(total * value)).number_format = "#,##0"
+        row += 1
+    for grouping, label in (
+        ("period", "Worst single periods"),
+        ("week", "Worst calendar weeks"),
+        ("month", "Worst months"),
+    ):
+        row += 1
+        _section_title(ws, row, label, accent)
+        header(ws, row + 1, ["From", "To", "Return", *amount], accent)
+        row += 2
+        for _, line in worst_periods(result.portfolio_returns, grouping).iterrows():
+            ws.cell(row=row, column=1, value=line["start"].to_pydatetime()).number_format = DATE
+            ws.cell(row=row, column=2, value=line["end"].to_pydatetime()).number_format = DATE
+            ws.cell(row=row, column=3, value=number(float(line["return"]))).number_format = PCT
+            if value is not None:
+                cell = ws.cell(row=row, column=4, value=number(float(line["return"]) * value))
+                cell.number_format = "#,##0"
+            row += 1
+    widths(ws, {"A": 26, "B": 14, "C": 16, "D": 18, "E": 14})

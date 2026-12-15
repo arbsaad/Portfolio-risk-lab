@@ -79,13 +79,17 @@ Uploaded files stay in memory for the session and are not saved.
 
 Open *Export report (PDF or Excel)*.
 
-1. **Contents and file name.** Choose the sections. Summary, performance, risk, correlation,
-   benchmark (if chosen), classic tearsheet, alpha decay and assumptions are always available.
+1. **Contents and file name.** Choose the sections. Summary, performance, risk, stress tests,
+   correlation, benchmark (if chosen), classic tearsheet, alpha decay and assumptions are always
+   available.
    The comparison and Monte Carlo sections are listed as unavailable, with the reason, until
    you have run them in their tabs; a result is used only while the data and weights are
    unchanged. Type a file name without an extension (the PDF gets `.pdf`, the workbook `.xlsx`);
    characters that Windows, macOS or Linux do not allow are removed and the field says what it
-   saved. Empty means `portfolio-report-YYYYMMDD`.
+   saved. Empty means `portfolio-report-YYYYMMDD`. *Report title* replaces the default title,
+   and *Prepared for* adds a line under it (both optional). The Stress tests section uses the
+   fall and portfolio value set in the Stress tab; until you open that tab it shows a 20% fall in
+   percent only.
 2. **Look.** Pick a preset (Classic, Colour-blind safe, Black and white print, Editorial) or
    change paper tone, font, line width, line styles, accent and the first six line colours, and
    override colour, width or style for a named series. *Save this style (JSON)* writes it to a

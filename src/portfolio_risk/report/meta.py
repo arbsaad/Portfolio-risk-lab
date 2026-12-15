@@ -19,6 +19,7 @@ class ReportMeta:
     """
 
     title: str = "Portfolio performance and risk report"
+    prepared_for: str = ""  # optional reader, printed under the title
     source_note: str = "Data source not recorded"
     risk_free_source: str = ""
     accent: str = "#1F8F82"

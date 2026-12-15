@@ -403,6 +403,8 @@ def _offer(label: str, build: Callable[[], bytes], name: str, mime: str, key: st
 
 
 EXPORT_NAME = "export_name"
+REPORT_TITLE = "report_title"
+PREPARED_FOR = "report_prepared_for"
 
 
 def _report_inputs(
@@ -421,6 +423,8 @@ def _report_inputs(
         simulation=report_state.recall(report_state.SIMULATION, sig),
         decay_windows=windows,
         benchmark=benchmark,
+        stress_shock=stress_view.chosen_shock(),
+        stress_value=stress_view.chosen_value(),
     )
 
 
@@ -439,6 +443,8 @@ def _render_exports(
         st.caption('PDF and Excel export need the report extra: pip install -e ".[app]"')
         return
     meta = ReportMeta(
+        title=str(st.session_state.get(REPORT_TITLE, "")).strip() or ReportMeta.title,
+        prepared_for=str(st.session_state.get(PREPARED_FOR, "")).strip(),
         source_note=source,
         risk_free_source=str(st.session_state.get(RF_SOURCE, "")).strip(),
         accent=theme.on_paper(palette.accent),
@@ -459,6 +465,15 @@ def _render_exports(
             )
             for key, reason in missing.items():
                 st.caption(f"Not available: {labels[key]}. {reason}")
+            st.text_input(
+                "Report title", key=REPORT_TITLE, placeholder=ReportMeta.title, max_chars=80
+            )
+            st.text_input(
+                "Prepared for (optional)",
+                key=PREPARED_FOR,
+                placeholder="for example a client or committee name",
+                max_chars=80,
+            )
             default = f"portfolio-report-{pd.Timestamp(result.end).strftime('%Y%m%d')}"
             typed = st.text_input(
                 "File name",
@@ -580,7 +595,7 @@ def _render_results(
     sections: dict[str, Callable[[], None]] = {
         "Performance": lambda: _render_performance(result, palette),
         "Risk": lambda: _render_risk(result, palette),
-        "Stress": lambda: stress_view.render(result, prices, benchmark),
+        "Stress": lambda: stress_view.render(result, benchmark),
         "Correlation": lambda: _render_correlation(result, palette),
     }
     if benchmark_table is not None:
