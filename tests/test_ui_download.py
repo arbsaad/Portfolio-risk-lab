@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import importlib.util
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from portfolio_risk.data import PriceSeries, SymbolMatch
+from portfolio_risk.data import PriceSeries, SymbolMatch, YahooProvider
 from portfolio_risk.errors import DataProviderError
 from portfolio_risk.ui import market
 from portfolio_risk.ui.formatting import risk_free_note
@@ -78,6 +79,40 @@ def test_search_adds_a_ticker() -> None:
     app.text_input(key="search_q").set_value("aramco").run()
     app = press(app, "Add to portfolio")
     assert app.session_state[market.TICKERS] == ["2222.SR"]
+
+
+def test_typed_ticker_survives_adding_another_from_search() -> None:
+    app = open_download([])
+    app.multiselect(key=market.TICKER_BOX).set_value(["AAPL"]).run()
+    app.text_input(key="search_q").set_value("aramco").run()
+    app = press(app, "Add to portfolio")
+    assert not app.exception
+    assert app.session_state[market.TICKERS] == ["AAPL", "2222.SR"]
+    assert app.multiselect(key=market.TICKER_BOX).value == ["AAPL", "2222.SR"]
+
+
+def test_removed_ticker_stays_removed_after_an_add() -> None:
+    app = open_download(["AAPL", "MSFT"])
+    app.multiselect(key=market.TICKER_BOX).set_value(["MSFT"]).run()
+    app.text_input(key="search_q").set_value("aramco").run()
+    app = press(app, "Add to portfolio")
+    assert app.session_state[market.TICKERS] == ["MSFT", "2222.SR"]
+
+
+def test_tickers_are_kept_after_switching_to_the_sample_and_back() -> None:
+    app = open_download(["AAPL"])
+    app.radio[0].set_value("Synthetic sample").run()
+    app.radio[0].set_value("Search and download").run()
+    assert app.multiselect(key=market.TICKER_BOX).value == ["AAPL"]
+
+
+def test_download_is_hidden_when_yfinance_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(market, "PROVIDER_FACTORY", YahooProvider)
+    real = importlib.util.find_spec
+    monkeypatch.setattr(
+        importlib.util, "find_spec", lambda name, *a: None if name == "yfinance" else real(name, *a)
+    )
+    assert market.download_disabled()
 
 
 def test_operator_switch_hides_the_feature(monkeypatch: pytest.MonkeyPatch) -> None:

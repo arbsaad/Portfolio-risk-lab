@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import math
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 from openpyxl import Workbook
@@ -92,7 +92,8 @@ def _series_sheet(wb: Workbook, result: AnalysisResult, accent: str) -> Workshee
     header(ws, 1, ["Date", "Portfolio return", "Wealth index (start = 1)", "Drawdown"], accent)
     returns = result.portfolio_returns.reindex(result.wealth.index)
     for i, (when, wealth) in enumerate(result.wealth.items(), start=2):
-        ws.cell(row=i, column=1, value=pd.Timestamp(when).to_pydatetime()).number_format = DATE  # type: ignore[arg-type]
+        day = pd.Timestamp(cast("pd.Timestamp", when)).to_pydatetime()
+        ws.cell(row=i, column=1, value=day).number_format = DATE
         r = returns.get(when)
         ws.cell(row=i, column=2, value=None if r is None else number(float(r))).number_format = PCT
         ws.cell(row=i, column=3, value=number(float(wealth))).number_format = "0.0000"

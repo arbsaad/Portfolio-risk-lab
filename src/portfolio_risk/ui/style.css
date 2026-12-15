@@ -80,6 +80,15 @@ h1, h2, h3 {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+/* A row of headline figures wraps onto a second line when the columns get too narrow for the
+   numbers, instead of letting them overlap. */
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {
+  flex-wrap: wrap;
+}
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"])
+  > [data-testid="stColumn"] {
+  min-width: 8.5rem;
+}
 [data-testid="stMetricValue"] {
   font-family: $font_stack;
   font-weight: 500;

@@ -34,6 +34,7 @@ class FakeTicker:
 
     def history(self, start: dt.date, end: dt.date, auto_adjust: bool) -> pd.DataFrame:
         assert auto_adjust is True
+        self.requested = (start, end)
         return self._frames.get(self.symbol, pd.DataFrame())
 
 
@@ -94,6 +95,20 @@ def test_download_normalises_index_and_currency() -> None:
     assert got.currency == "SAR"
     assert pd.DatetimeIndex(got.prices.index).tz is None
     assert list(got.prices) == [10.0, 11.0]
+
+
+def test_download_keeps_the_chosen_end_date() -> None:
+    # yfinance's end is exclusive, so the adapter must ask for the day after the chosen end.
+    tickers: list[FakeTicker] = []
+
+    class RecordingYF(FakeYF):
+        def Ticker(self, symbol: str) -> FakeTicker:  # noqa: N802
+            tickers.append(super().Ticker(symbol))
+            return tickers[-1]
+
+    yf = RecordingYF({"X": frame(["2025-01-30", "2025-01-31"], [1.0, 2.0])})
+    YahooProvider(yf).download("X", D(2025, 1, 1), D(2025, 1, 31))
+    assert tickers[0].requested == (D(2025, 1, 1), D(2025, 2, 1))
 
 
 def test_download_unknown_symbol_is_actionable() -> None:

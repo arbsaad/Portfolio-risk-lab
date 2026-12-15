@@ -228,7 +228,10 @@ def test_launcher_explains_how_to_install_streamlit_when_it_is_missing(
 ) -> None:
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     assert launcher.main([]) == 1
-    assert "pip install" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert 'pip install -e ".[app]"' in err
+    # The name portfolio-risk-lab on PyPI belongs to another project: never point users at it.
+    assert '"portfolio-risk-lab[app]"' not in err
 
 
 # -- stylesheet ----------------------------------------------------------------------------------

@@ -16,8 +16,8 @@ Install with `python -m pip install -e ".[app]"` and run `portfolio-risk-lab` (o
    does not fit. Set the risk-free rate, the minimum acceptable return for Sortino and the VaR
    confidence levels. Choose a benchmark column to compare against; it is excluded from the
    portfolio.
-   *Search and download* (needs `pip install -e ".[data]"`) fetches adjusted prices from Yahoo
-   Finance: search by name, add tickers (full Yahoo symbols such as `AAPL` or `2222.SR`), choose
+   *Search and download* (needs `pip install -e ".[data]"`; the option is hidden without it)
+   fetches adjusted prices from Yahoo Finance: search by name, add tickers (full Yahoo symbols such as `AAPL` or `2222.SR`), choose
    the dates and press *Download prices*. Markets that trade on different days are aligned either
    on common days or weekly (weekly sets periods per year to 52). Choose a *Base currency* to convert
    every price with daily exchange rates from the same source; without one, mixed currencies only

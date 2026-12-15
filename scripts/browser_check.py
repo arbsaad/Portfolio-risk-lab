@@ -108,10 +108,10 @@ class Session:
         return found
 
     def no_traceback(self) -> bool:
-        return self.page.locator(TRACEBACK).count() == 0
+        return bool(self.page.locator(TRACEBACK).count() == 0)
 
     def notice(self, text: str) -> bool:
-        return self.page.locator(".notice").filter(has_text=text).count() == 1
+        return bool(self.page.locator(".notice").filter(has_text=text).count() == 1)
 
 
 def scenario_sample(s: Session, shots: Path | None) -> None:

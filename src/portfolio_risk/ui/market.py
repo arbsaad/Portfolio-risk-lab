@@ -3,12 +3,14 @@
 Downloaded prices are turned into CSV bytes and handed to the same loader and validator as an
 uploaded file, so nothing downstream knows where the data came from. The provider is created
 through ``PROVIDER_FACTORY`` so tests can replace it, and an operator can remove the whole
-feature with ``PORTFOLIO_RISK_DISABLE_DOWNLOAD=1``.
+feature with ``PORTFOLIO_RISK_DISABLE_DOWNLOAD=1``. It is also hidden when the default provider's
+``yfinance`` package is not installed.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import importlib.util
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -32,6 +34,9 @@ from portfolio_risk.errors import DataProviderError
 
 DISABLE_DOWNLOAD = "PORTFOLIO_RISK_DISABLE_DOWNLOAD"
 TICKERS = "tickers"
+# The ticker box's own widget key. Streamlit forgets a widget's state when it is not drawn (for
+# example while the sample data is shown), so the list itself lives under TICKERS.
+TICKER_BOX = "ticker_box"
 DOWNLOAD = "downloaded_prices"
 MAX_TICKERS = 25
 ALIGNMENTS: dict[str, Alignment] = {
@@ -57,7 +62,11 @@ def _provider() -> PriceProvider:
 
 
 def download_disabled() -> bool:
-    return os.environ.get(DISABLE_DOWNLOAD, "").strip().lower() in {"1", "true", "yes"}
+    """True when the operator switched downloads off, or yfinance is missing for the default
+    provider, so the option is never offered only to fail on the first click."""
+    if os.environ.get(DISABLE_DOWNLOAD, "").strip().lower() in {"1", "true", "yes"}:
+        return True
+    return PROVIDER_FACTORY is YahooProvider and importlib.util.find_spec("yfinance") is None
 
 
 @dataclass(frozen=True)
@@ -109,6 +118,19 @@ def fetch(
     )
 
 
+def _add_tickers(symbols: list[str]) -> None:
+    """Append to the ticker list and the box together. Call before the box is drawn."""
+    current = list(st.session_state.get(TICKERS, []))
+    current += [s for s in dict.fromkeys(symbols) if s not in current]
+    st.session_state[TICKERS] = current[:MAX_TICKERS]
+    st.session_state[TICKER_BOX] = list(st.session_state[TICKERS])
+
+
+def _keep_box() -> None:
+    """Typed or removed tickers become the list, so a later add does not undo them."""
+    st.session_state[TICKERS] = list(st.session_state.get(TICKER_BOX, []))
+
+
 def _default_list() -> None:
     """Pick from the bundled list of stocks and index funds; adds to the ticker box."""
     kind = st.radio("Default list", ["Stocks", "Index funds"], horizontal=True, key="uni_kind")
@@ -117,11 +139,7 @@ def _default_list() -> None:
     chosen = st.multiselect("Choose from the list", list(labels), key="uni_pick")
 
     def add() -> None:
-        current = list(st.session_state.get(TICKERS, []))
-        for label in st.session_state.get("uni_pick", []):
-            if labels[label] not in current:
-                current.append(labels[label])
-        st.session_state[TICKERS] = current[:MAX_TICKERS]
+        _add_tickers([labels[label] for label in st.session_state.get("uni_pick", [])])
         st.session_state["uni_pick"] = []
 
     st.button("Add chosen", disabled=not chosen, on_click=add)
@@ -142,10 +160,7 @@ def _search_box() -> None:
     labels = {f"{m.symbol}  |  {m.name}  |  {m.exchange}": m.symbol for m in matches}
     choice = st.selectbox("Matches", list(labels), key="search_pick")
     if st.button("Add to portfolio") and choice is not None:
-        current = list(st.session_state.get(TICKERS, []))
-        if labels[choice] not in current:
-            current.append(labels[choice])
-        st.session_state[TICKERS] = current
+        _add_tickers([labels[choice]])
 
 
 def downloaded_benchmark() -> str | None:
@@ -167,10 +182,13 @@ def sidebar_download() -> bytes | None:
     )
     _default_list()
     _search_box()
+    if TICKER_BOX not in st.session_state:
+        st.session_state[TICKER_BOX] = list(st.session_state.get(TICKERS, []))
     symbols = st.multiselect(
         "Tickers",
         options=st.session_state.get(TICKERS, []),
-        default=st.session_state.get(TICKERS, []),
+        key=TICKER_BOX,
+        on_change=_keep_box,
         accept_new_options=True,
         help="Full Yahoo symbols, for example AAPL or 2222.SR. Type one and press Enter.",
     )

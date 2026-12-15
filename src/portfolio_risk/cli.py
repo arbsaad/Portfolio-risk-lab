@@ -10,10 +10,10 @@ from pathlib import Path
 
 from portfolio_risk.ui.theme import STREAMLIT_OPTIONS
 
+# Install from the source checkout only: the name portfolio-risk-lab on PyPI is another project.
 INSTALL_HINT = (
-    "The interface needs Streamlit. Install it with:\n"
-    '    python -m pip install "portfolio-risk-lab[app]"\n'
-    '(from a source checkout: python -m pip install -e ".[app]")'
+    "The interface needs Streamlit. From the project folder, install it with:\n"
+    '    python -m pip install -e ".[app]"'
 )
 
 

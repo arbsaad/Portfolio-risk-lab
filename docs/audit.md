@@ -27,7 +27,7 @@ self-review, not an independent third-party audit. Findings are listed with what
 | 4 | Low | `assert` used for type narrowing in `simulation/models.py` and `report/excel.py`; asserts vanish under `python -O`. | Fixed: explicit checks with clear errors. |
 | 5 | Info | Bandit B310 (`urlopen` scheme) on the AI client. | False positive: the scheme is enforced to HTTPS (HTTP only on localhost) before the call. Marked `nosec` with the reason. |
 | 6 | Info | Bandit B406 on `xml.sax.saxutils.escape` in the PDF code. | False positive: it is used to escape output text, not to parse XML. |
-| 7 | Info | `pip-audit` could not run in the review environment. | Open: run `pip-audit` (or enable Dependabot) on the published repository. |
+| 7 | Info | `pip-audit` could not run in the review environment. | Partly addressed: `.github/dependabot.yml` opens weekly update pull requests for pip and GitHub Actions. `pip-audit` has still not been run. |
 
 ## Checked and found sound
 

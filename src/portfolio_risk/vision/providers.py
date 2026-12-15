@@ -233,7 +233,8 @@ class VisionClient:
             with opener.open(request, timeout=self.timeout) as response:  # nosec B310
                 raw = response.read(_MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as error:
-            detail = self._provider_message(error.read(_MAX_RESPONSE_BYTES))
+            with error:  # the error holds the open response; close it once the body is read
+                detail = self._provider_message(error.read(_MAX_RESPONSE_BYTES))
             suffix = f" Provider said: {detail}" if detail else ""
             if error.code in {401, 403}:
                 raise ExtractionError(

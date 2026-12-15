@@ -16,6 +16,12 @@ from portfolio_risk.ui import market
 APP = Path(__file__).resolve().parents[1] / "src" / "portfolio_risk" / "ui" / "app.py"
 
 
+@pytest.fixture(autouse=True)
+def download_panel_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The picker lives in the download panel, which is hidden when yfinance is not installed.
+    monkeypatch.setattr(market, "download_disabled", lambda: False)
+
+
 def _raw(rows: list[dict[str, str]]) -> str:
     return json.dumps({"instruments": rows})
 

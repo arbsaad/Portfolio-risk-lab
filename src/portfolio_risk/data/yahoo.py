@@ -75,7 +75,8 @@ class YahooProvider:
             raise DataProviderError("Start date must be before end date.")
         try:
             ticker = self.yf.Ticker(symbol)
-            history = ticker.history(start=start, end=end, auto_adjust=True)
+            # yfinance leaves out the end date; ask for one more day so the chosen day is kept.
+            history = ticker.history(start=start, end=end + dt.timedelta(days=1), auto_adjust=True)
             currency = _currency(ticker)
         except DataProviderError:
             raise

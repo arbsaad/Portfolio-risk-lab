@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import math
 from collections.abc import Hashable
+from typing import cast
 
 import pandas as pd
 
@@ -47,7 +48,7 @@ def day(label: Hashable | None, *, missing: str = "-") -> str:
     """Format a date label as ``YYYY-MM-DD``; ``None`` becomes ``missing``."""
     if label is None:
         return missing
-    return str(pd.Timestamp(label).date())  # type: ignore[arg-type]
+    return str(pd.Timestamp(cast("pd.Timestamp", label)).date())
 
 
 def headline_metrics(result: AnalysisResult) -> list[tuple[str, str]]:
