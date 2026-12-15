@@ -15,7 +15,7 @@ import pytest
 
 from portfolio_risk import AnalysisResult, analyse
 from portfolio_risk import cli as launcher
-from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights
+from portfolio_risk.sample_data import BENCHMARK, sample_prices, sample_weights
 from portfolio_risk.ui import charts, formatting, theme
 from portfolio_risk.ui.inputs import weights_frame, weights_from_frame
 from portfolio_risk.ui.styles import stylesheet
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def sample_result() -> AnalysisResult:
-    return analyse(generate_sample_prices(), sample_weights(), benchmark=BENCHMARK)
+    return analyse(sample_prices(), sample_weights(), benchmark=BENCHMARK)
 
 
 def pairs(table: pd.DataFrame | None) -> dict[str, str]:
@@ -68,22 +68,22 @@ def test_headline_metrics_match_the_documented_sample_numbers(
 ) -> None:
     metrics = dict(formatting.headline_metrics(sample_result))
     assert metrics == {
-        "Total return": "22.66%",
-        "Annualised return": "7.05%",
-        "Volatility": "10.30%",
-        "Sharpe": "0.71",
-        "Sortino": "1.05",
-        "Max drawdown": "-11.65%",
+        "Total return": "977.75%",
+        "Annualised return": "9.28%",
+        "Volatility": "18.65%",
+        "Sharpe": "0.57",
+        "Sortino": "0.81",
+        "Max drawdown": "-50.15%",
     }
 
 
 def test_drawdown_table_for_a_recovered_drawdown(sample_result: AnalysisResult) -> None:
     table = pairs(formatting.drawdown_table(sample_result))
-    assert table["Peak"] == "2022-08-15"
-    assert table["Trough"] == "2023-04-10"
-    assert table["Recovery"] == "2023-11-15"
-    assert table["Longest underwater spell"] == "327 periods (recovered)"
-    assert table["Current drawdown"] == "-3.33%"
+    assert table["Peak"] == "2007-10-09"  # the 2008 financial crisis
+    assert table["Trough"] == "2009-03-09"
+    assert table["Recovery"] == "2011-02-04"
+    assert table["Longest underwater spell"] == "1390 periods (recovered)"
+    assert table["Current drawdown"] == "-1.22%"
 
 
 def test_drawdown_table_for_an_unrecovered_drawdown() -> None:
@@ -106,29 +106,31 @@ def test_rising_prices_have_no_drawdown_and_undefined_sortino() -> None:
 def test_var_table(sample_result: AnalysisResult) -> None:
     table = formatting.var_table(sample_result)
     assert table["Confidence"].tolist() == ["95%", "99%"]
-    assert table.loc[0, "Historical VaR"] == "1.00%"
+    assert table.loc[0, "Historical VaR"] == "1.79%"
     assert list(table.columns) == [
         "Confidence",
         "Historical VaR",
         "Historical CVaR",
         "Parametric VaR",
         "Parametric CVaR",
+        "EVT VaR",
+        "EVT CVaR",
     ]
 
 
 def test_asset_table(sample_result: AnalysisResult) -> None:
     table = formatting.asset_table(sample_result)
-    assert table["Asset"].tolist()[0] == "SYN_EQ_US"
+    assert table["Asset"].tolist()[0] == "US_TECH"
     assert table["Weight"].tolist()[0] == "30.0%"
-    assert table["Risk share"].tolist()[0] == "43.7%"
-    assert len(table) == 6
+    assert table["Risk share"].tolist()[0] == "36.0%"
+    assert len(table) == 5
 
 
 def test_benchmark_table(sample_result: AnalysisResult) -> None:
     table = formatting.benchmark_table(sample_result)
     assert table is not None
-    assert pairs(table)["Beta"] == "0.94"
-    without = analyse(generate_sample_prices().drop(columns=BENCHMARK), sample_weights())
+    assert pairs(table)["Beta"] == "0.95"
+    without = analyse(sample_prices().drop(columns=BENCHMARK), sample_weights())
     assert formatting.benchmark_table(without) is None
 
 
@@ -179,7 +181,7 @@ def test_heatmap_has_one_cell_per_pair_and_a_bounded_colour_scale(
 ) -> None:
     spec = charts.correlation_heatmap(sample_result.correlation).to_dict()
     cells = next(iter(spec["datasets"].values()))
-    assert len(cells) == 36
+    assert len(cells) == 25
     assert {row["x"] for row in cells} == set(sample_result.correlation.columns)
     assert all(-1.0 - 1e-9 <= row["rho"] <= 1.0 + 1e-9 for row in cells)
 

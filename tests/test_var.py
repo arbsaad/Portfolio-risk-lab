@@ -23,7 +23,15 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from portfolio_risk.errors import ConfigurationError
-from portfolio_risk.var import historical_cvar, historical_var, parametric_cvar, parametric_var
+from portfolio_risk.var import (
+    evt_cvar,
+    evt_var,
+    fit_tail,
+    historical_cvar,
+    historical_var,
+    parametric_cvar,
+    parametric_var,
+)
 
 TAIL = [-0.10, -0.05, -0.03, -0.02, -0.01, 0.00, 0.01, 0.02, 0.03, 0.04]
 UPPER = [0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.11, 0.12, 0.13, 0.14]
@@ -94,3 +102,40 @@ def test_cvar_is_at_least_var(values: list[float], confidence: float) -> None:
 def test_higher_confidence_never_lowers_historical_var(values: list[float]) -> None:
     returns = pd.Series(values)
     assert historical_var(returns, 0.99) >= historical_var(returns, 0.95) - 1e-12
+
+
+# -- extreme value theory ------------------------------------------------------------------------
+
+
+def _gpd(shape: float, size: int, seed: int = 1) -> np.ndarray:
+    """Draws from a generalized Pareto distribution with scale 1, by the inverse CDF."""
+    u = np.random.default_rng(seed).random(size)
+    return -np.log1p(-u) if shape == 0.0 else ((1.0 - u) ** (-shape) - 1.0) / shape
+
+
+@pytest.mark.parametrize("shape", [0.25, 0.0, -0.2])
+def test_tail_fit_recovers_the_shape(shape: float) -> None:
+    losses = 0.01 * _gpd(shape, 40_000)
+    tail = fit_tail(pd.Series(-losses), tail_share=0.5)
+    assert tail is not None
+    assert tail.shape == pytest.approx(shape, abs=0.03)
+    # Beyond a threshold u the excess is again GPD, with scale beta + xi * u.
+    assert tail.scale == pytest.approx(0.01 + shape * tail.threshold, rel=0.05)
+
+
+def test_evt_var_and_cvar_match_the_exponential_by_hand() -> None:
+    # Exponential losses with mean 1%: VaR_q = -0.01 ln(1 - q), and ES = VaR + 0.01.
+    losses = np.random.default_rng(2).exponential(0.01, 50_000)
+    tail = fit_tail(pd.Series(-losses))
+    exact = -0.01 * math.log(0.01)
+    assert evt_var(tail, 0.99) == pytest.approx(exact, rel=0.02)
+    assert evt_cvar(tail, 0.99) == pytest.approx(exact + 0.01, rel=0.02)
+
+
+def test_evt_gives_nan_when_it_cannot_estimate() -> None:
+    few = pd.Series(np.linspace(-0.05, 0.05, 100))  # 10 losses beyond the 90% threshold
+    assert fit_tail(few) is None
+    assert math.isnan(evt_var(None, 0.99))
+    tail = fit_tail(pd.Series(-np.random.default_rng(3).exponential(0.01, 5_000)))
+    assert math.isnan(evt_var(tail, 0.85))  # not beyond the 90% threshold
+    assert evt_var(tail, 0.95) > 0.0

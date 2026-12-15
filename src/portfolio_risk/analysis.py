@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -27,6 +28,10 @@ class PerformanceSummary:
     sharpe_ratio: float
     sortino_ratio: float
     drawdown: DrawdownSummary
+    # Annual return above the risk-free rate, divided by a drawdown measure (Geboers et al. 2022).
+    calmar_ratio: float = math.nan  # over the maximum drawdown
+    pain_ratio: float = math.nan  # over the pain index
+    martin_ratio: float = math.nan  # over the Ulcer index
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +43,8 @@ class VarEstimate:
     historical_cvar: float
     parametric_var: float
     parametric_cvar: float
+    evt_var: float = math.nan  # generalized Pareto tail; NaN when it cannot be estimated
+    evt_cvar: float = math.nan
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -60,6 +67,12 @@ class AnalysisResult:
     benchmark: BenchmarkStats | None
     warnings: tuple[str, ...]
     benchmark_returns: pd.Series | None = None  # on the same dates as portfolio_returns
+    annual_turnover: float = 0.0  # share of the portfolio traded a year to restore the weights
+
+
+def _ratio(numerator: float, denominator: float) -> float:
+    """NaN when the drawdown measure is zero: a series that never fell has no such ratio."""
+    return numerator / denominator if denominator > 0.0 else math.nan
 
 
 def analyse(
@@ -89,22 +102,32 @@ def analyse(
     ppy = config.periods_per_year
     period_returns = returns.simple_returns(levels)
     asset_returns = period_returns[list(weights.index)]
-    portfolio = returns.portfolio_returns(asset_returns, weights, config.rebalancing)
+    portfolio = returns.portfolio_returns(
+        asset_returns, weights, config.rebalancing, config.cost_bps
+    )
+    traded = returns.turnover(asset_returns, weights, config.rebalancing)
 
     start = pd.Timestamp(levels.index[0])
     wealth = returns.wealth_index(portfolio, start=start)
     covariance = exposure.covariance_matrix(asset_returns)
     contributions = exposure.risk_contributions(covariance, weights)
 
+    cagr = returns.annualised_return(portfolio, ppy)
+    drawdowns = drawdown.summarise_drawdowns(wealth)
+    excess = cagr - config.risk_free_annual
     performance = PerformanceSummary(
         total_return=returns.total_return(portfolio),
-        cagr=returns.annualised_return(portfolio, ppy),
+        cagr=cagr,
         annualised_volatility=risk.annualised_volatility(portfolio, ppy),
         sharpe_ratio=risk.sharpe_ratio(portfolio, config.risk_free_per_period, ppy),
         sortino_ratio=risk.sortino_ratio(portfolio, config.mar_per_period, ppy),
-        drawdown=drawdown.summarise_drawdowns(wealth),
+        drawdown=drawdowns,
+        calmar_ratio=_ratio(excess, -drawdowns.max_drawdown),
+        pain_ratio=_ratio(excess, drawdowns.pain_index),
+        martin_ratio=_ratio(excess, drawdowns.ulcer_index),
     )
 
+    tail = var.fit_tail(portfolio)
     var_table = tuple(
         VarEstimate(
             confidence=level,
@@ -112,6 +135,8 @@ def analyse(
             historical_cvar=var.historical_cvar(portfolio, level),
             parametric_var=var.parametric_var(portfolio, level),
             parametric_cvar=var.parametric_cvar(portfolio, level),
+            evt_var=var.evt_var(tail, level),
+            evt_cvar=var.evt_cvar(tail, level),
         )
         for level in config.confidence_levels
     )
@@ -160,4 +185,5 @@ def analyse(
         benchmark=benchmark_stats,
         warnings=tuple(notes),
         benchmark_returns=benchmark_returns,
+        annual_turnover=float(traded.sum()) / (len(traded) / ppy),
     )

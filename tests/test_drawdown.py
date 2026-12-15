@@ -100,3 +100,26 @@ def test_drawdown_is_invariant_to_scale(values: list[float], factor: float) -> N
     base = summarise_drawdowns(pd.Series(values))
     scaled = summarise_drawdowns(pd.Series(values) * factor)
     assert scaled.max_drawdown == pytest.approx(base.max_drawdown, abs=1e-9)
+
+
+def test_averaged_drawdown_measures_by_hand() -> None:
+    # Drawdowns 0, -10%, 0, -20%, 0: pain = 0.30 / 5, Ulcer = sqrt((0.01 + 0.04) / 5) = 0.10,
+    # and the worst 5% of five observations is the single worst, 20%.
+    summary = summarise_drawdowns(pd.Series([100.0, 90.0, 100.0, 80.0, 100.0]))
+    assert summary.pain_index == pytest.approx(0.06)
+    assert summary.ulcer_index == pytest.approx(0.10)
+    assert summary.conditional_drawdown == pytest.approx(0.20)
+
+
+def test_conditional_drawdown_averages_the_worst_five_percent() -> None:
+    # 40 observations: ceil(0.05 * 40) = 2 worst drawdowns, 30% and 20%, average 25%.
+    levels = [100.0] * 38 + [70.0, 80.0]
+    assert summarise_drawdowns(pd.Series(levels)).conditional_drawdown == pytest.approx(0.25)
+
+
+@given(st.lists(st.floats(1.0, 1000.0), min_size=2, max_size=60))
+def test_drawdown_measures_are_ordered(levels: list[float]) -> None:
+    s = summarise_drawdowns(pd.Series(levels))
+    assert 0.0 <= s.pain_index <= s.ulcer_index + 1e-12  # mean <= root mean square
+    assert s.ulcer_index <= s.conditional_drawdown + 1e-12 or s.conditional_drawdown == 0.0
+    assert s.conditional_drawdown <= -s.max_drawdown + 1e-12

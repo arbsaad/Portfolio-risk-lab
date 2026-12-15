@@ -34,7 +34,6 @@ from portfolio_risk.report.look import make_look, use
 from portfolio_risk.report.meta import ASSUMPTIONS, DISCLAIMER, ReportMeta
 from portfolio_risk.report.style import ReportStyle
 from portfolio_risk.returns import (
-    REBALANCING_NOTES,
     annualised_return,
     total_return,
     wealth_index,
@@ -106,7 +105,7 @@ def _summary(wb: Workbook, result: AnalysisResult, meta: ReportMeta, accent: str
         if meta.risk_free_source
         else " (source not recorded)."
     )
-    rebalancing = f"Rebalancing: weights are {REBALANCING_NOTES[result.config.rebalancing]}."
+    rebalancing = f"Rebalancing: {formatting.rebalancing_note(result)}."
     for i, text in enumerate([*ASSUMPTIONS, rebalancing, rf], start=row + 1):
         paragraph(ws, i, text)
     note_row = row + len(ASSUMPTIONS) + 4
@@ -218,13 +217,29 @@ def _risk(wb: Workbook, result: AnalysisResult, accent: str) -> None:
     header(
         ws,
         3,
-        ["Confidence", "Historical VaR", "Historical CVaR", "Parametric VaR", "Parametric CVaR"],
+        [
+            "Confidence",
+            "Historical VaR",
+            "Historical CVaR",
+            "Parametric VaR",
+            "Parametric CVaR",
+            "EVT VaR",
+            "EVT CVaR",
+        ],
         accent,
     )
     for i, e in enumerate(result.var, start=4):
         ws.cell(row=i, column=1, value=e.confidence).number_format = "0.0%"
         for col, value in enumerate(
-            (e.historical_var, e.historical_cvar, e.parametric_var, e.parametric_cvar), start=2
+            (
+                e.historical_var,
+                e.historical_cvar,
+                e.parametric_var,
+                e.parametric_cvar,
+                e.evt_var,
+                e.evt_cvar,
+            ),
+            start=2,
         ):
             ws.cell(row=i, column=col, value=number(value)).number_format = PCT
     top = 4 + len(result.var) + 1

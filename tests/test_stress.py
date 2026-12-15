@@ -63,10 +63,10 @@ def test_worst_month_is_the_whole_sample_here() -> None:
 def _tab(benchmark: str | None) -> None:
     # AppTest.from_function runs only this function's source, so it imports for itself.
     from portfolio_risk import analyse  # noqa: PLC0415
-    from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights  # noqa: PLC0415
+    from portfolio_risk.sample_data import BENCHMARK, sample_prices, sample_weights  # noqa: PLC0415
     from portfolio_risk.ui import stress_view  # noqa: PLC0415
 
-    prices = generate_sample_prices()
+    prices = sample_prices()
     prices = prices if benchmark else prices.drop(columns=BENCHMARK)
     result = analyse(prices, sample_weights(), benchmark=BENCHMARK if benchmark else None)
     stress_view.render(result, BENCHMARK if benchmark else None)

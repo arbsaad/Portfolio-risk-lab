@@ -8,7 +8,11 @@ import pytest
 
 from portfolio_risk.errors import DataValidationError
 from portfolio_risk.exposure import risk_contributions
-from portfolio_risk.suggest import minimum_variance_weights, risk_parity_weights
+from portfolio_risk.suggest import (
+    minimum_variance_weights,
+    risk_parity_weights,
+    shrunk_covariance,
+)
 
 
 def cov(matrix: list[list[float]], names: str = "ABCD") -> pd.DataFrame:
@@ -58,3 +62,41 @@ def test_suggestions_hold_their_defining_conditions_on_real_looking_data() -> No
 def test_zero_variance_is_rejected() -> None:
     with pytest.raises(DataValidationError, match="non-zero variances"):
         risk_parity_weights(cov([[0.0, 0.0], [0.0, 1.0]]))
+
+
+def test_a_weight_cap_is_respected_and_binds_where_it_should() -> None:
+    # Uncorrelated variances 1, 4, 4: uncapped weights are 2/3, 1/6, 1/6. With a 50% cap the
+    # first asset sits at the cap and the rest is split equally: 0.5, 0.25, 0.25.
+    cov = pd.DataFrame(np.diag([1.0, 4.0, 4.0]), index=list("ABC"), columns=list("ABC"))
+    assert minimum_variance_weights(cov).to_numpy() == pytest.approx(
+        [2 / 3, 1 / 6, 1 / 6], abs=1e-6
+    )
+    capped = minimum_variance_weights(cov, max_weight=0.5)
+    assert capped.to_numpy() == pytest.approx([0.5, 0.25, 0.25], abs=1e-6)
+    with pytest.raises(DataValidationError, match="between 33%"):
+        minimum_variance_weights(cov, max_weight=0.2)
+
+
+def test_shrinkage_matches_the_ledoit_wolf_formula_term_by_term() -> None:
+    rng = np.random.default_rng(0)
+    x = rng.standard_normal((40, 6)) * [1.0, 2.0, 1.0, 3.0, 1.0, 1.0]
+    shrunk, delta = shrunk_covariance(pd.DataFrame(x))
+    t, n = x.shape
+    c = x - x.mean(axis=0)
+    s = c.T @ c / t
+    m = np.trace(s) / n
+
+    def norm(a: np.ndarray) -> float:
+        return float(np.trace(a @ a.T) / n)
+
+    d2 = norm(s - m * np.eye(n))
+    b2 = min(sum(norm(np.outer(row, row) - s) for row in c) / t**2, d2)
+    assert delta == pytest.approx(b2 / d2)
+    assert shrunk.to_numpy() == pytest.approx(delta * m * np.eye(n) + (1 - delta) * s)
+    assert 0.0 < delta < 1.0
+
+
+def test_shrinkage_grows_when_history_is_short() -> None:
+    rng = np.random.default_rng(1)
+    long = rng.standard_normal((2000, 5)) @ np.diag([1.0, 2.0, 3.0, 4.0, 5.0])
+    assert shrunk_covariance(pd.DataFrame(long[:20]))[1] > shrunk_covariance(pd.DataFrame(long))[1]

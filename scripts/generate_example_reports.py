@@ -1,4 +1,4 @@
-"""Write the example reports from the bundled synthetic sample (every section, seeded).
+"""Write the example reports from the bundled US sample (every section, seeded).
 
 Writes examples/sample_report.pdf and .xlsx, and sample_report_colour_blind.pdf, which shows
 the colour-blind-safe style.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from portfolio_risk import AnalysisConfig, analyse, load_prices, load_weights
+from portfolio_risk import AnalysisConfig, analyse, load_weights
 from portfolio_risk.comparison import compare
 from portfolio_risk.report import ReportMeta
 from portfolio_risk.report.excel import build_workbook
@@ -22,6 +22,7 @@ from portfolio_risk.report.inputs import ReportInputs
 from portfolio_risk.report.pdf import build_pdf
 from portfolio_risk.report.style import preset
 from portfolio_risk.returns import simple_returns
+from portfolio_risk.sample_data import SOURCE_NOTE, sample_prices
 from portfolio_risk.simulation import SimulationConfig, make_model, run_simulation
 from portfolio_risk.ui.tearsheet_tables import named_returns
 
@@ -30,31 +31,31 @@ OUT = ROOT / "examples"
 
 
 def main() -> None:
-    prices = load_prices(OUT / "sample_prices_synthetic.csv")
-    weights = load_weights(OUT / "sample_weights_synthetic.csv")
-    result = analyse(prices, weights, AnalysisConfig(), benchmark="SYN_BENCH")
+    prices = sample_prices()
+    weights = load_weights(OUT / "sample_weights.csv")
+    result = analyse(prices, weights, AnalysisConfig(), benchmark="US_MARKET")
     own = prices[list(weights.index)]
     sets = {
         "Current": weights,
-        "Defensive": pd.Series({"SYN_GOVT": 0.5, "SYN_CORP": 0.3, "SYN_EQ_US": 0.2}),
+        "Defensive": pd.Series({"US_HEALTH": 0.5, "US_OTHER": 0.3, "US_TECH": 0.2}),
         "Equity heavy": pd.Series(
-            {"SYN_EQ_US": 0.4, "SYN_EQ_EU": 0.3, "SYN_EQ_EM": 0.2, "SYN_GOVT": 0.1}
+            {"US_TECH": 0.4, "US_CONSUMER": 0.3, "US_MANUFACTURING": 0.2, "US_HEALTH": 0.1}
         ),
     }
     config = SimulationConfig(n_paths=2000, horizon_years=5, seed=42)
     returns = simple_returns(own)
     inputs = ReportInputs(
-        tearsheet=named_returns(result, prices, "SYN_BENCH", ["SYN_EQ_US"]),
-        comparison=compare(prices, sets, result.config, "SYN_BENCH"),
+        tearsheet=named_returns(result, prices, "US_MARKET", ["US_TECH"]),
+        comparison=compare(prices, sets, result.config, "US_MARKET"),
         simulation=[
             run_simulation(returns, weights, make_model(key), config)
             for key in ("gaussian", "student_t")
         ],
-        benchmark="SYN_BENCH",
+        benchmark="US_MARKET",
         stress_value=100_000.0,
     )
     meta = ReportMeta(
-        source_note="Synthetic sample data (examples/sample_prices_synthetic.csv)",
+        source_note=SOURCE_NOTE,
         generated=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
     )
     (OUT / "sample_report.pdf").write_bytes(build_pdf(result, meta, inputs))

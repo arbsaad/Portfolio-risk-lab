@@ -10,8 +10,13 @@ from typing import cast
 import pandas as pd
 
 from portfolio_risk.analysis import AnalysisResult
-from portfolio_risk.drawdown import summarise_drawdowns
-from portfolio_risk.returns import annualised_return, total_return, wealth_index
+from portfolio_risk.drawdown import CDAR_LEVEL, summarise_drawdowns
+from portfolio_risk.returns import (
+    REBALANCING_NOTES,
+    annualised_return,
+    total_return,
+    wealth_index,
+)
 from portfolio_risk.risk import annualised_volatility, sharpe_ratio, sortino_ratio
 
 NOT_AVAILABLE = "n/a"
@@ -82,6 +87,17 @@ def headline_metrics(result: AnalysisResult) -> list[tuple[str, str]]:
     ]
 
 
+def rebalancing_note(result: AnalysisResult) -> str:
+    """The rebalancing rule with its trading cost and turnover, for assumptions text."""
+    cfg = result.config
+    text = f"weights are {REBALANCING_NOTES[cfg.rebalancing]}"
+    if cfg.rebalancing == "never":
+        return text + "; no trading after the start"
+    cost = f"a trading cost of {cfg.cost_bps:g} bp" if cfg.cost_bps else "no trading cost"
+    traded = percent(result.annual_turnover, 0)
+    return f"{text}; {traded} of the portfolio is traded a year, at {cost}"
+
+
 def holdings_frame(result: AnalysisResult) -> pd.DataFrame:
     """Held assets, largest weight first: weight, annual return and share of risk."""
     table = result.asset_table[result.asset_table["weight"] > 0].sort_values(
@@ -135,6 +151,12 @@ def drawdown_table(result: AnalysisResult) -> pd.DataFrame:
         ("Recovery", recovery),
         ("Longest underwater spell", spell),
         ("Current drawdown", percent(summary.current_drawdown)),
+        ("Average drawdown (pain index)", percent(-summary.pain_index)),
+        ("Ulcer index", percent(summary.ulcer_index)),
+        (f"Conditional drawdown ({CDAR_LEVEL:.0%})", percent(-summary.conditional_drawdown)),
+        ("Calmar ratio", ratio(result.performance.calmar_ratio)),
+        ("Pain ratio", ratio(result.performance.pain_ratio)),
+        ("Martin ratio", ratio(result.performance.martin_ratio)),
     ]
     return pd.DataFrame(rows, columns=pd.Index(["Measure", "Value"]))
 
@@ -148,6 +170,8 @@ def var_table(result: AnalysisResult) -> pd.DataFrame:
             "Historical CVaR": percent(estimate.historical_cvar),
             "Parametric VaR": percent(estimate.parametric_var),
             "Parametric CVaR": percent(estimate.parametric_cvar),
+            "EVT VaR": percent(estimate.evt_var),
+            "EVT CVaR": percent(estimate.evt_cvar),
         }
         for estimate in result.var
     ]

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from portfolio_risk.sample_data import generate_sample_prices
+from portfolio_risk.sample_data import sample_prices
 from portfolio_risk.ui import appearance, charts, theme
 from portfolio_risk.ui.styles import stylesheet
 
@@ -62,7 +62,7 @@ def test_stylesheet_builds_for_every_preset_and_size() -> None:
 
 
 def test_charts_take_their_colours_from_the_palette() -> None:
-    wealth = (1 + generate_sample_prices().iloc[:, 0].pct_change().dropna()).cumprod()
+    wealth = (1 + sample_prices().iloc[:, 0].pct_change().dropna()).cumprod()
     default = charts.wealth_chart(wealth).to_json()
     graphite = charts.wealth_chart(wealth, theme.PRESETS["Graphite"]).to_json()
     assert theme.DEFAULT.accent in default

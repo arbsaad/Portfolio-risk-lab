@@ -33,8 +33,8 @@ from portfolio_risk.decay import DEFAULT_WINDOWS, parse_windows
 from portfolio_risk.io.validation import infer_periods_per_year
 from portfolio_risk.report import filename
 from portfolio_risk.report.inputs import KEYS, SECTIONS, ReportInputs, unavailable
-from portfolio_risk.returns import REBALANCING, REBALANCING_NOTES
-from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights
+from portfolio_risk.returns import REBALANCING
+from portfolio_risk.sample_data import BENCHMARK, SOURCE_NOTE, sample_prices, sample_weights
 from portfolio_risk.ui import (
     appearance,
     charts,
@@ -59,7 +59,7 @@ from portfolio_risk.ui.inputs import (
 )
 from portfolio_risk.ui.tearsheet_tables import named_returns
 
-SAMPLE = "Synthetic sample"
+SAMPLE = "US market sample"
 UPLOAD = "Upload CSV files"
 DOWNLOAD = "Search and download"
 NO_BENCHMARK = "None"
@@ -104,13 +104,13 @@ def _notice(text: str) -> None:
 class DataChoice:
     prices: pd.DataFrame
     weights: pd.Series | None
-    synthetic: bool
+    sample: bool
     origin: str = ""
 
 
 @st.cache_data(show_spinner=False)
 def _sample_prices() -> pd.DataFrame:
-    return generate_sample_prices()
+    return sample_prices()
 
 
 @st.cache_data(show_spinner=False)
@@ -147,7 +147,10 @@ def _sidebar_data_source() -> tuple[str, bytes | None, bytes | None, bool]:
     sources = [SAMPLE, UPLOAD] if market.download_disabled() else [SAMPLE, UPLOAD, DOWNLOAD]
     mode = st.radio("Source", sources, label_visibility="collapsed")
     if mode == SAMPLE:
-        st.caption("Simulated prices for six synthetic assets. Not real market data.")
+        st.caption(
+            "Real daily returns, 2000 to 2026, of five US industry portfolios and the whole US "
+            "market, from the Kenneth R. French Data Library."
+        )
         return mode, None, None, False
     if mode == DOWNLOAD:
         return mode, market.sidebar_download(), None, False
@@ -187,20 +190,20 @@ def _read_data(
 ) -> DataChoice | None:
     """Parse the chosen inputs. Returns None when an upload is still awaited."""
     if mode == SAMPLE:
-        return DataChoice(_sample_prices(), sample_weights(), synthetic=True, origin="sample")
+        return DataChoice(_sample_prices(), sample_weights(), sample=True, origin="sample")
     if prices_raw is None:
         return None
     prices = _parse_prices(prices_raw, sort_dates)
     if weights_raw is not None:
-        return DataChoice(prices, _parse_weights(weights_raw), synthetic=False, origin="file")
+        return DataChoice(prices, _parse_weights(weights_raw), sample=False, origin="file")
     imported = _imported_weights(prices_raw)
     if imported is not None:
-        return DataChoice(prices, imported[0], synthetic=False, origin=imported[1])
-    return DataChoice(prices, None, synthetic=False, origin="equal")
+        return DataChoice(prices, imported[0], sample=False, origin=imported[1])
+    return DataChoice(prices, None, sample=False, origin="equal")
 
 
 def _sidebar_settings(
-    prices: pd.DataFrame, synthetic: bool, preferred: str | None = None
+    prices: pd.DataFrame, sample: bool, preferred: str | None = None
 ) -> tuple[AnalysisConfig, str | None, bool]:
     st.header("Settings")
     inferred = infer_periods_per_year(pd.DatetimeIndex(prices.index)) or 252
@@ -238,7 +241,7 @@ def _sidebar_settings(
     if preferred in choices:
         default = choices.index(str(preferred))
     else:
-        default = choices.index(BENCHMARK) if synthetic and BENCHMARK in choices else 0
+        default = choices.index(BENCHMARK) if sample and BENCHMARK in choices else 0
     benchmark = st.selectbox(
         "Benchmark", choices, index=default, help="A price column to compare against."
     )
@@ -249,6 +252,15 @@ def _sidebar_settings(
         help="How often holdings are reset to the target weights. In between, they drift with "
         "their own returns.",
     )
+    cost = st.number_input(
+        "Trading cost (bp)",
+        min_value=0.0,
+        max_value=500.0,
+        value=0.0,
+        step=5.0,
+        help="Basis points of every amount bought or sold when the weights are reset. "
+        "10 bp is 0.10%.",
+    )
     normalise = st.checkbox("Rescale weights that do not sum to 1", value=False)
     config = AnalysisConfig(
         periods_per_year=periods if periods is not None else 252,
@@ -256,6 +268,7 @@ def _sidebar_settings(
         mar_annual=mar / 100.0,
         confidence_levels=tuple(level / 100.0 for level in levels) or (0.95,),
         rebalancing=rebalancing or REBALANCING[0],
+        cost_bps=float(cost),
     )
     return config, None if benchmark in (None, NO_BENCHMARK) else benchmark, normalise
 
@@ -331,7 +344,7 @@ def _review_screenshot(prices_raw: bytes, columns: list[str]) -> None:
 @st.fragment
 def _screenshot_panel(data: DataChoice, benchmark: str | None, prices_raw: bytes | None) -> None:
     """Optional: read positions from a screenshot with the user's own API key."""
-    if data.synthetic or prices_raw is None or vision.import_disabled():
+    if data.sample or prices_raw is None or vision.import_disabled():
         return
     columns = [str(name) for name in data.prices.columns if str(name) != benchmark]
     with st.expander("Import positions from a screenshot (optional)"):
@@ -549,7 +562,8 @@ def _render_assumptions(result: AnalysisResult) -> None:
         f"""
 - **Returns:** simple period returns, `P_t / P_(t-1) - 1`, from {result.observations}
   observations between {formatting.day(result.start)} and {formatting.day(result.end)}.
-- **Weights:** long-only, {REBALANCING_NOTES[config.rebalancing]}.
+- **Weights:** long-only.
+- **Rebalancing:** {formatting.rebalancing_note(result)}.
 - **Annualisation:** {config.periods_per_year} periods per year. Volatility and ratios scale
   by the square root of this, which assumes returns are serially uncorrelated.
 - **Risk-free rate:** {config.risk_free_annual:.2%} annual{rf_note}.
@@ -573,19 +587,23 @@ def _render_results(
     result: AnalysisResult,
     prices: pd.DataFrame,
     *,
-    synthetic: bool,
+    sample: bool,
     palette: theme.Palette,
     source: str,
     benchmark: str | None,
 ) -> None:
-    if synthetic:
-        _notice("Synthetic sample data, simulated for demonstration. It is not a real market.")
+    if sample:
+        _notice(
+            "Built-in sample: real US industry and market returns (Kenneth R. French Data "
+            "Library). These are research portfolios, not funds you can buy."
+        )
     for note in result.warnings:
         st.warning(note)
     st.caption(
         f"{formatting.day(result.start)} to {formatting.day(result.end)}  |  "
         f"{result.observations} observations  |  "
         f"{formatting.REBALANCING_SHORT[result.config.rebalancing]}"
+        + (f", {result.config.cost_bps:g} bp costs" if result.config.cost_bps else "")
     )
     _render_headline(result)
     exports = st.container()  # filled after the tabs, which feed it
@@ -637,7 +655,7 @@ def main() -> None:
         _notice(
             "Choose tickers and download prices in the sidebar."
             if mode == DOWNLOAD
-            else "Upload a prices CSV in the sidebar, or switch to the synthetic sample."
+            else "Upload a prices CSV in the sidebar, or switch to the US market sample."
         )
         st.stop()
 
@@ -645,7 +663,7 @@ def main() -> None:
         try:
             config, benchmark, normalise = _sidebar_settings(
                 data.prices,
-                data.synthetic,
+                data.sample,
                 market.downloaded_benchmark() if mode == DOWNLOAD else None,
             )
         except PortfolioRiskError as error:
@@ -662,14 +680,14 @@ def main() -> None:
     if data.origin.startswith("import"):
         _imported_notice(prices_raw)
     sources = {
-        SAMPLE: "Synthetic sample data (simulated, not market data)",
+        SAMPLE: SOURCE_NOTE,
         UPLOAD: "Uploaded CSV file",
         DOWNLOAD: market.downloaded_source(),
     }
     _render_results(
         result,
         data.prices,
-        synthetic=data.synthetic,
+        sample=data.sample,
         palette=look.palette,
         source=sources.get(mode, ""),
         benchmark=benchmark,

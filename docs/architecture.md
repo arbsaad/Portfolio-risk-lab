@@ -39,7 +39,7 @@ src/portfolio_risk/
 │   ├── models.py      Gaussian, Student-t, bootstrap and block bootstrap behind one protocol
 │   ├── engine.py      SimulationConfig, frequency conversion, wealth paths
 │   └── analytics.py   path and across-path statistics, fan bands (NumPy only)
-├── sample_data.py   seeded synthetic prices and weights
+├── sample_data.py   loads the bundled real US sample (data/sample_prices.csv) and its weights
 ├── _checks.py       shared argument checks
 ├── cli.py           `portfolio-risk-lab` command: launches Streamlit with the project theme
 ├── __main__.py      `python -m portfolio_risk`
@@ -84,8 +84,8 @@ src/portfolio_risk/
     └── theme.py       palette constants, mirrored in .streamlit/config.toml (a test enforces this)
 
 streamlit_app.py       root entry point for Streamlit Community Cloud
-scripts/               generate_sample.py, generate_example_reports.py, capture_screenshots.py,
-                       demo_app.py (synthetic provider), browser_check.py (optional Playwright)
+scripts/               fetch_sample_data.py, generate_example_reports.py, capture_screenshots.py,
+                       demo_app.py (offline provider), browser_check.py (optional Playwright)
 ```
 
 The launcher runs `[sys.executable, -m, streamlit, run, ui/app.py, ...]` as a subprocess, so it
@@ -135,7 +135,7 @@ weights.csv ──load_weights─▶ Series ────┤
 - **Property tests** (Hypothesis): contributions sum to 1, HHI is bounded, CVaR is at least VaR,
   drawdown is in `[-1, 0]` and scale-invariant, volatility scales with `sqrt(m)`.
 - **Malformed-input tests** for every validation rule, asserting the message names the problem.
-- **Snapshot test** pinning the numbers quoted in the README for the synthetic sample.
+- **Snapshot test** pinning the numbers quoted in the README for the bundled US sample.
 - **Interface tests** with Streamlit's `AppTest` (renders, upload waits, benchmark toggle,
   settings change results, bad input does not crash). `ui/app.py` is omitted from the coverage
   figure because the harness defeats coverage tracing.

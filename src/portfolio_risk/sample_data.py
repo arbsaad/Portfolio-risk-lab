@@ -1,70 +1,44 @@
-"""Synthetic sample data.
+"""Bundled sample data: real US market history from the Kenneth R. French Data Library.
 
-Everything produced here is **simulated**. Prices come from a seeded multivariate geometric
-Brownian motion with hand-picked drifts, volatilities and correlations. They do not describe
-any real security or market, and they are free of third-party licence terms.
+Daily value-weighted returns, dividends included, of five US industry portfolios (consumer,
+manufacturing, technology, health and other) and of the whole US stock market, from 2000 to
+the latest month in the library, turned into index levels that start at 100. The file is
+rebuilt with ``scripts/fetch_sample_data.py``.
+
+Source: https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
+Copyright Eugene F. Fama and Kenneth R. French. These are portfolios built from CRSP data, not
+funds that can be bought; they show how real markets behaved, including 2000-02, 2008 and 2020.
 """
 
 from __future__ import annotations
 
-import numpy as np
-import numpy.typing as npt
+from functools import cache
+from importlib.resources import files
+
 import pandas as pd
 
-SAMPLE_SEED = 20261127
-SAMPLE_PERIODS = 756
-SAMPLE_START = "2022-01-03"
-BENCHMARK = "SYN_BENCH"
-
-_TICKERS = ("SYN_EQ_US", "SYN_EQ_EU", "SYN_EQ_EM", "SYN_GOVT", "SYN_CORP", "SYN_COMMOD")
-_ANNUAL_DRIFT = np.array([0.08, 0.07, 0.06, 0.03, 0.04, 0.03])
-_ANNUAL_VOL = np.array([0.16, 0.17, 0.22, 0.06, 0.07, 0.18])
-_CORRELATION = np.array(
-    [
-        [1.00, 0.85, 0.70, -0.15, 0.25, 0.30],
-        [0.85, 1.00, 0.75, -0.10, 0.30, 0.35],
-        [0.70, 0.75, 1.00, -0.05, 0.30, 0.45],
-        [-0.15, -0.10, -0.05, 1.00, 0.55, -0.05],
-        [0.25, 0.30, 0.30, 0.55, 1.00, 0.15],
-        [0.30, 0.35, 0.45, -0.05, 0.15, 1.00],
-    ]
-)
-_WEIGHTS = (0.30, 0.15, 0.10, 0.25, 0.10, 0.10)
-_TRADING_DAYS = 252
-_BENCHMARK_NOISE_VOL = 0.0015
+BENCHMARK = "US_MARKET"
+SOURCE_NOTE = "US industry and market returns, Kenneth R. French Data Library"
+_WEIGHTS = {
+    "US_TECH": 0.30,
+    "US_CONSUMER": 0.20,
+    "US_HEALTH": 0.20,
+    "US_MANUFACTURING": 0.15,
+    "US_OTHER": 0.15,
+}
 
 
 def sample_weights() -> pd.Series:
     """Target weights for the sample portfolio. The benchmark is not part of the portfolio."""
-    return pd.Series(_WEIGHTS, index=pd.Index(_TICKERS, name="ticker"), name="weight")
+    return pd.Series(_WEIGHTS, name="weight").rename_axis("ticker")
 
 
-def generate_sample_prices(seed: int = SAMPLE_SEED, periods: int = SAMPLE_PERIODS) -> pd.DataFrame:
-    """Simulate business-day prices for six synthetic assets and a synthetic benchmark.
-
-    ``periods`` is the number of returns, so the table has ``periods + 1`` rows. Prices start
-    at 100 and are rounded to four decimals, matching the committed example file.
-    """
-    rng = np.random.default_rng(seed)
-    dt = 1.0 / _TRADING_DAYS
-    cholesky = np.linalg.cholesky(_CORRELATION)
-    shocks = rng.standard_normal((periods, len(_TICKERS))) @ cholesky.T
-
-    log_returns = (_ANNUAL_DRIFT - 0.5 * _ANNUAL_VOL**2) * dt + _ANNUAL_VOL * np.sqrt(dt) * shocks
-    asset_returns = np.expm1(log_returns)
-
-    benchmark_noise = rng.standard_normal(periods) * _BENCHMARK_NOISE_VOL
-    benchmark_returns = 0.6 * asset_returns[:, 0] + 0.4 * asset_returns[:, 3] + benchmark_noise
-
-    all_returns = np.column_stack([asset_returns, benchmark_returns])
-    levels = 100.0 * np.vstack(
-        [np.ones(all_returns.shape[1]), np.cumprod(1.0 + all_returns, axis=0)]
-    )
-
-    index = pd.bdate_range(SAMPLE_START, periods=periods + 1, name="date")
-    columns = pd.Index([*_TICKERS, BENCHMARK])
-    return pd.DataFrame(_rounded(levels), index=index, columns=columns)
+@cache
+def _load() -> pd.DataFrame:
+    with files("portfolio_risk.data").joinpath("sample_prices.csv").open() as handle:
+        return pd.read_csv(handle, index_col="date", parse_dates=["date"])
 
 
-def _rounded(values: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
-    return np.round(values, 4)
+def sample_prices() -> pd.DataFrame:
+    """Daily index levels for the five industries and the market benchmark (a fresh copy)."""
+    return _load().copy()

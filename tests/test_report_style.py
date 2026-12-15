@@ -20,7 +20,7 @@ from portfolio_risk.report.excel import build_workbook
 from portfolio_risk.report.inputs import ReportInputs
 from portfolio_risk.report.look import make_look, use
 from portfolio_risk.report.pdf import build_pdf
-from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights
+from portfolio_risk.sample_data import BENCHMARK, sample_prices, sample_weights
 from portfolio_risk.ui.tearsheet_tables import named_returns
 
 META = ReportMeta()
@@ -28,18 +28,18 @@ META = ReportMeta()
 
 @pytest.fixture(scope="module")
 def result() -> AnalysisResult:
-    return analyse(generate_sample_prices(), sample_weights(), AnalysisConfig(), BENCHMARK)
+    return analyse(sample_prices(), sample_weights(), AnalysisConfig(), BENCHMARK)
 
 
 @pytest.fixture(scope="module")
 def inputs(result: AnalysisResult) -> ReportInputs:
-    prices = generate_sample_prices()
-    other = pd.Series({"SYN_GOVT": 0.6, "SYN_CORP": 0.4})
+    prices = sample_prices()
+    other = pd.Series({"US_HEALTH": 0.6, "US_OTHER": 0.4})
     comparison = compare(
         prices, {"Current": sample_weights(), "Defensive": other}, result.config, BENCHMARK
     )
     return ReportInputs(
-        tearsheet=named_returns(result, prices, BENCHMARK, ["SYN_EQ_US"]),
+        tearsheet=named_returns(result, prices, BENCHMARK, ["US_TECH"]),
         comparison=comparison,
         benchmark=BENCHMARK,
     )

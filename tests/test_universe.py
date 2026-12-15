@@ -102,7 +102,7 @@ def test_picker_adds_chosen_stocks_to_the_ticker_box() -> None:
     picker.set_value([stocks["AAPL"], stocks["2222.SR"]]).run()
     next(b for b in app.button if b.label == "Add chosen").click().run()
     assert not app.exception
-    assert app.session_state[market.TICKERS] == ["AAPL", "2222.SR"]
+    assert app.session_state[market.TICKERS] == [*market.DEFAULT_TICKERS, "AAPL", "2222.SR"]
 
 
 def test_picker_switches_to_index_funds_and_skips_duplicates() -> None:

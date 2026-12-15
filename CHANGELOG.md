@@ -8,6 +8,18 @@ All notable changes are recorded here. The format follows
 
 ### Added in 0.2.0 (in development)
 
+- Drawdown measures from Geboers, Depaire and Annaert (2022): pain index (average drawdown),
+  Ulcer index and conditional drawdown at 95%, with Calmar, pain and Martin ratios, in the
+  drawdown table of the app and both reports.
+- EVT VaR and CVaR (Bozovic 2020): a generalized Pareto fit to the worst 10% of losses by
+  maximum likelihood, shown next to the historical and normal figures.
+- Trading cost on rebalancing (`AnalysisConfig.cost_bps`) charged on turnover, and the annual
+  turnover in captions, the Assumptions tab and the reports (Kolm, Tutuncu and Fabozzi 2014).
+- Suggested weights use a Ledoit-Wolf shrunk covariance, and minimum risk accepts a largest
+  weight per holding.
+- `scripts/fetch_sample_data.py` rebuilds the built-in sample from the Kenneth R. French Data
+  Library.
+
 - Rebalancing choice (`AnalysisConfig.rebalancing`): every period (the default, constant
   weights), monthly, quarterly, annually or never (buy-and-hold). Holdings drift between resets.
   A Settings control; captions, the Assumptions tab, the comparison and both reports state it.
@@ -47,6 +59,11 @@ All notable changes are recorded here. The format follows
 
 ### Fixed in 0.2.0
 
+- The browser check and the screenshot script waited a fixed time after each click, which was
+  too short for 27 years of daily data. They now wait for the result itself, and the README
+  screenshots are re-captured from the real sample.
+- Charts failed on more than 5,000 rows (Altair's default limit), so about 20 years of daily
+  data could not be shown.
 - Excel export: asset names beginning with `=` were written as live formulas; they are now
   stored as text (spreadsheet formula injection).
 - A return series that is constant up to rounding no longer gives an astronomically large
@@ -69,6 +86,13 @@ All notable changes are recorded here. The format follows
 - The six headline figures wrap onto a second row in a narrow window instead of overlapping.
 
 ### Changed in 0.2.0
+
+- The built-in sample is real data: daily US industry and market returns, 2000 to 2026, from
+  the Kenneth R. French Data Library, replacing the simulated series (`sample_prices()` replaces
+  `generate_sample_prices()`; the US market is the benchmark). The download source starts with
+  a ready mix of real funds (SPY, VEA, VWO, IEF, LQD, GLD).
+- PDF pages carry only the page number at the foot; the version and not-advice line are gone
+  from the margin. A report without the Assumptions section ends with the disclaimer instead.
 
 - Quieter interface: headline figures without boxes, hairline-framed charts and tables.
 - Table builders moved out of the Streamlit views into `ui/*_tables.py`, so reports can share them.

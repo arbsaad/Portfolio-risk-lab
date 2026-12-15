@@ -1,7 +1,8 @@
 """Regenerate the interface screenshots used in the README and the documentation vault.
 
-Starts ``scripts/demo_app.py`` (the real interface with an offline, clearly synthetic price
-source and a local fake vision API) and drives it with Playwright. No network or API key is used.
+Starts ``scripts/demo_app.py`` (the real interface with an offline copy of the bundled US
+sample as its price source, and a local fake vision API) and drives it with Playwright. No
+network or API key is used.
 
     python -m pip install playwright && python -m playwright install chromium
     python scripts/capture_screenshots.py [--out screenshots]
@@ -28,7 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from fake_provider import serve  # noqa: E402
-from portfolio_risk.sample_data import generate_sample_prices  # noqa: E402
+from portfolio_risk.sample_data import sample_prices  # noqa: E402
+from portfolio_risk.ui.market import DEFAULT_TICKERS  # noqa: E402
 from portfolio_risk.vision.providers import BASE_URL_OVERRIDE  # noqa: E402
 
 METRICS = '[data-testid="stMetric"]'
@@ -76,8 +78,13 @@ def scene_compare(page: Page, out: Path) -> None:
     tab(page, "Compare")
     page.wait_for_selector("text=Saved portfolios", timeout=30_000)
     sample = {
-        "Equity heavy": {"SYN_EQ_US": 0.4, "SYN_EQ_EU": 0.3, "SYN_EQ_EM": 0.2, "SYN_GOVT": 0.1},
-        "Defensive": {"SYN_GOVT": 0.5, "SYN_CORP": 0.3, "SYN_EQ_US": 0.2},
+        "Equity heavy": {
+            "US_TECH": 0.4,
+            "US_CONSUMER": 0.3,
+            "US_MANUFACTURING": 0.2,
+            "US_HEALTH": 0.1,
+        },
+        "Defensive": {"US_HEALTH": 0.5, "US_OTHER": 0.3, "US_TECH": 0.2},
     }
     with tempfile.TemporaryDirectory() as tmp:
         path = f"{tmp}/portfolios.json"
@@ -94,9 +101,12 @@ def scene_compare(page: Page, out: Path) -> None:
         panel.locator("input[type=file][accept*='json']").set_input_files(path)
         page.wait_for_selector("text=Loaded 2 portfolios", timeout=30_000)
     box = page.get_by_label("Portfolios to compare")
-    box.click()
-    for name in ("Equity heavy", "Defensive"):
-        page.get_by_role("option", name=name).click()
+    for name in ("Equity heavy", "Defensive"):  # typing filters the list; Enter picks the match
+        box.click()
+        box.fill(name)
+        page.get_by_role("option", name=name).wait_for(timeout=30_000)
+        box.press("Enter")
+        page.wait_for_timeout(800)
     page.keyboard.press("Escape")
     page.wait_for_selector("text=Key statistics", timeout=30_000)
     page.wait_for_timeout(2000)
@@ -189,21 +199,26 @@ def scene_download(page: Page, url: str, out: Path) -> None:
         page.wait_for_timeout(300)
     page.keyboard.press("Escape")
     shoot(page, out, "default-list.png")
-    page.get_by_label("Find a ticker").fill("demo")
+    page.get_by_label("Find a ticker").fill("US_")
     page.get_by_label("Find a ticker").press("Enter")
     page.wait_for_selector("text=Add to portfolio", timeout=30_000)
     page.wait_for_timeout(500)
     shoot(page, out, "download-search.png")
+    tickers = page.get_by_role("combobox", name="Tickers")
+    tickers.click()  # the box starts with real ETFs, which the offline provider does not serve
+    for _ in range(len(DEFAULT_TICKERS)):
+        tickers.press("Backspace")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(800)
     page.get_by_role("button", name="Add to portfolio").click()
     page.wait_for_timeout(800)
-    tickers = page.get_by_role("combobox", name="Tickers")
-    for symbol in ("DEMO.B", "DEMO.C"):
+    for symbol in ("US_TECH", "US_HEALTH"):
         tickers.click()
         tickers.fill(symbol)
         tickers.press("Enter")
         page.wait_for_timeout(500)
     bench = page.get_by_placeholder("for example ^GSPC")
-    bench.fill("DEMO.IDX")
+    bench.fill("US_MARKET")
     bench.press("Enter")
     page.get_by_text("Weekly, last price of the week").click()
     page.get_by_role("combobox", name="Base currency").click()
@@ -217,9 +232,9 @@ def scene_download(page: Page, url: str, out: Path) -> None:
 def scene_import(page: Page, url: str, out: Path, fake: object, workdir: Path) -> None:
     holdings = ROOT / "examples" / "sample_holdings_screenshot.png"
     prices = workdir / "prices.csv"
-    generate_sample_prices().to_csv(prices, float_format="%.4f")
-    names = ["SYN_EQ_US", "SYN_EQ_EU", "SYN_EQ_EM", "SYN_GOVT", "SYN_CORP", "SYN_COMMOD"]
-    values = [30000, 15000, 10000, 25000, 10000, 10000]
+    sample_prices().to_csv(prices, float_format="%.4f")
+    names = ["US_TECH", "US_CONSUMER", "US_HEALTH", "US_MANUFACTURING", "US_OTHER"]
+    values = [30000, 20000, 20000, 15000, 15000]
     fake.reply["body"] = {  # type: ignore[attr-defined]
         "content": [
             {
