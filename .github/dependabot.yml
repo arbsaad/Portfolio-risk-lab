@@ -5,6 +5,9 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    # The requirements are minimum versions (>=). Raise one only when a new release falls
+    # outside it, not every time a release appears, so users on older versions are not shut out.
+    versioning-strategy: increase-if-necessary
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: "/"
