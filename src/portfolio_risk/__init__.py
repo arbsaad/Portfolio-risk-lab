@@ -15,7 +15,7 @@ from portfolio_risk.errors import (
 from portfolio_risk.io import load_prices, load_weights
 from portfolio_risk.tearsheet import tearsheet_table
 
-__version__ = "0.2.0.dev0"
+__version__ = "1.0.0"
 
 __all__ = [
     "AnalysisConfig",

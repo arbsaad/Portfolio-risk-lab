@@ -8,7 +8,7 @@ Status of planned work. Items are not promises; the order follows what makes the
 - Streamlit interface with CSV upload, editable weights and benchmark comparison.
 - Optional screenshot import with a user-supplied API key (Anthropic, OpenAI, DeepSeek).
 
-## Done: version 0.2 features (all offline-tested)
+## Done in 1.0.0 (all offline-tested)
 
 - [x] Default list of 25 stocks and 12 index funds (symbols only).
 - [x] Monte Carlo projection: four return models, rebalancing, costs, scenarios.

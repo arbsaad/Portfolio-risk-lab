@@ -6,8 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-### Added in 0.2.0 (in development)
+## [1.0.0] - 2026-12-15
 
+The first release. On a Mac, download `Portfolio-Risk-Lab-1.0.0-mac.zip` from the
+release page, unzip it and double-click `Portfolio Risk Lab.command`.
+
+### Added
+
+- A double-click launcher for macOS (`packaging/mac/`) that installs the app into its own folder
+  on first run and opens it in the browser, and `scripts/build_release.sh`, which builds the
+  wheel and the Mac zip.
 - Drawdown measures from Geboers, Depaire and Annaert (2022): pain index (average drawdown),
   Ulcer index and conditional drawdown at 95%, with Calmar, pain and Martin ratios, in the
   drawdown table of the app and both reports.
@@ -57,7 +65,7 @@ All notable changes are recorded here. The format follows
 - Colour-blind-safe chart lines and a line width in Appearance (`?lines=`, `?lw=`).
 - `docs/verification.md`: what is checked, what is not, and a live-data checklist.
 
-### Fixed in 0.2.0
+### Fixed
 
 - The browser check and the screenshot script waited a fixed time after each click, which was
   too short for 27 years of daily data. They now wait for the result itself, and the README
@@ -85,7 +93,7 @@ All notable changes are recorded here. The format follows
 - Type errors under current mypy and pandas-stubs, which stopped CI before the tests ran.
 - The six headline figures wrap onto a second row in a narrow window instead of overlapping.
 
-### Changed in 0.2.0
+### Changed
 
 - The built-in sample is real data: daily US industry and market returns, 2000 to 2026, from
   the Kenneth R. French Data Library, replacing the simulated series (`sample_prices()` replaces
@@ -103,7 +111,7 @@ All notable changes are recorded here. The format follows
   methodology online.
 - The README Quick start installs the `data` extra, so price download works out of the box.
 
-### Added
+### Added before the first release
 
 - Core analytics library: simple, total and annualised returns; constant-weight portfolio
   returns; volatility, Sharpe and Sortino ratios; drawdown series with maximum drawdown, peak,
@@ -154,5 +162,5 @@ All notable changes are recorded here. The format follows
 
 ### Not yet implemented
 
-- Time-weighted and money-weighted returns, buy-and-hold weights, factor regression and regimes.
+- Time-weighted and money-weighted returns, factor regression and regimes.
 - Screenshot import does not yet downscale images or strip metadata, and has not been run against the real provider APIs.
