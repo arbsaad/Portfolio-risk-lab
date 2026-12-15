@@ -562,7 +562,8 @@ def _render_assumptions(result: AnalysisResult) -> None:
         f"""
 - **Returns:** simple period returns, `P_t / P_(t-1) - 1`, from {result.observations}
   observations between {formatting.day(result.start)} and {formatting.day(result.end)}.
-- **Weights:** long-only; {formatting.rebalancing_note(result)}.
+- **Weights:** long-only.
+- **Rebalancing:** {formatting.rebalancing_note(result)}.
 - **Annualisation:** {config.periods_per_year} periods per year. Volatility and ratios scale
   by the square root of this, which assumes returns are serially uncorrelated.
 - **Risk-free rate:** {config.risk_free_annual:.2%} annual{rf_note}.

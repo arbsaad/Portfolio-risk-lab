@@ -52,7 +52,7 @@ def free_port() -> int:
 
 
 def write_fixtures(folder: Path) -> None:
-    """Valid and deliberately broken inputs, all derived from the synthetic sample."""
+    """Valid and deliberately broken inputs, all derived from the bundled US sample."""
     prices = sample_prices().to_csv(float_format="%.4f", lineterminator="\n")
     lines = prices.splitlines()
     weights = sample_weights()
@@ -117,10 +117,10 @@ class Session:
 def scenario_sample(s: Session, shots: Path | None) -> None:
     s.open()
     shown = s.metrics()
-    check("sample: total return", shown.get("Total return") == "22.66%")
-    check("sample: Sharpe", shown.get("Sharpe") == "0.71")
-    check("sample: max drawdown", shown.get("Max drawdown") == "-11.65%")
-    check("sample: synthetic notice shown", s.notice("Synthetic sample data"))
+    check("sample: total return", shown.get("Total return") == "977.75%")
+    check("sample: Sharpe", shown.get("Sharpe") == "0.57")
+    check("sample: max drawdown", shown.get("Max drawdown") == "-50.15%")
+    check("sample: source notice shown", s.notice("Kenneth R. French"))
     check("sample: no traceback", s.no_traceback())
     box = s.page.locator(METRICS).first.bounding_box()
     check("sample: headline metrics above the fold", box is not None and box["y"] < 700)

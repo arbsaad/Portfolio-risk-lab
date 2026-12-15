@@ -41,7 +41,18 @@ into blocks (calendar months, quarters or years, or one block for `never`), and 
 `V_t = sum_i w_i * prod(1 + r_i,s)` over the block so far, `r_p,t = V_t / V_(t-1) - 1`,
 
 with `V = 1` just before the block starts. A calendar rule therefore resets at the last
-observation of each month, quarter or year. No trading costs are charged for resets.
+observation of each month, quarter or year.
+
+**Turnover and trading costs.** At the first period of a new block the holdings have drifted to
+weights `d_i`; restoring the targets trades `tau = sum_i |w_i - d_i|` of the portfolio (sales and
+purchases both counted, so a full switch from one asset to another is 2). With
+`AnalysisConfig.cost_bps = c` that period's return becomes `(1 + r_t)(1 - c/10000 * tau) - 1`.
+The initial purchase is not charged. `AnalysisResult.annual_turnover` is the sum of `tau` divided
+by the number of years. Proportional costs on turnover are the simplest of the cost models that
+Kolm, Tutuncu and Fabozzi (2014) review; market impact, spreads that vary with size, and taxes
+are not modelled. Worked example: half in A, which gains 10%, half in B, flat; the holdings are
+0.55 and 0.50, weights 0.5238 and 0.4762, so the next reset trades `0.05 / 1.05 = 4.76%`, and at
+100 bp costs 0.048% of the portfolio.
 
 Worked example: half in A, which gains 10% in each of two periods, and half in B, which is flat.
 Constant weights give 5% and 5%. Buy-and-hold holds 0.55 and 0.50 after the first period
@@ -80,6 +91,25 @@ Computed on the wealth index (or any positive level series):
   spell is not necessarily the one containing the maximum drawdown.
 - **Current drawdown** is `D_n`.
 
+Averaged drawdown measures look at the drawdown at every observation, written as a loss
+`L_t = -D_t >= 0` over `T` observations (Geboers, Depaire and Annaert 2022, Table 5):
+
+- **Pain index** (average drawdown) `mean(L_t)`.
+- **Ulcer index** `sqrt(mean(L_t^2))` (Martin and McCann 1989). Squaring weights deep and long
+  drawdowns more than shallow ones.
+- **Conditional drawdown at risk** at 95% (Chekhlov, Uryasev and Zabarankin 2005): the mean of
+  the worst `ceil(0.05 T)` values of `L_t`. It is never more than the maximum drawdown, and
+  equals it when `T <= 20`.
+- **Calmar, pain and Martin ratios** divide the excess annual return `CAGR - r_f` by the maximum
+  drawdown, the pain index and the Ulcer index (Young 1991; Geboers et al. 2022). They are n/a
+  when the series never fell.
+
+Worked example: levels 100, 90, 100, 80, 100 have losses 0, 10%, 0, 20%, 0; pain index 6%, Ulcer
+index `sqrt((0.01 + 0.04) / 5) = 10%`, conditional drawdown 20% (the single worst of five).
+Geboers et al. use monthly data; here the measures use the data's own frequency, so daily
+figures are not comparable with monthly ones from other sources. The Sterling and Burke ratios
+are left out because their "local drawdown" definitions differ between sources.
+
 ## 5. Value at Risk and Conditional VaR
 
 `c` is the confidence level (0.95, 0.99 by default) and `alpha = 1 - c`.
@@ -97,6 +127,29 @@ Computed on the wealth index (or any positive level series):
 Estimation error is large in the tail. At 99% confidence a 250-observation sample has about two
 or three observations beyond the quantile. A warning is issued below 250 observations.
 Parametric figures understate risk when returns are fat-tailed or skewed, which is typical.
+
+### Extreme value theory (EVT) VaR and CVaR
+
+By the Pickands-Balkema-de Haan theorem, losses beyond a high threshold `u` are close to a
+generalized Pareto distribution `G(x) = 1 - (1 + xi x / beta)^(-1/xi)` (Pickands 1975; Bozovic
+2020, eq. 1). Here `u` is the 90% quantile of the portfolio's losses, so the worst 10% (`N_u` of
+`n` losses) are fitted, by maximum likelihood using Grimshaw's (1993) profile method: for
+`theta = xi / beta` the best shape is `xi(theta) = mean(log(1 + theta y))`, and the
+log-likelihood `-N_u (log(xi / theta) + xi + 1)` is maximised over `theta` on a grid refined by
+golden-section search. Then
+
+- **EVT VaR** `u + beta / xi * ((n / N_u * (1 - c))^(-xi) - 1)` (the limit
+  `u - beta * log(n / N_u * (1 - c))` when `xi = 0`), and
+- **EVT CVaR** `(VaR + beta - xi u) / (1 - xi)`,
+
+as in McNeil and Frey (2000) and Bozovic (2020). `xi > 0` means a heavy tail; on the bundled US
+sample `xi` is about 0.16. Figures are n/a below 90% confidence (not beyond the threshold), with
+fewer than 30 losses beyond it, and CVaR also when `xi >= 1`.
+
+Bozovic fits the tails of principal components of GARCH-filtered returns, which makes the
+estimate conditional on current volatility. This library fits the portfolio's own unconditional
+losses, the simpler peaks-over-threshold estimate; it describes the whole sample, not today's
+market. The fit is checked against known generalized Pareto and exponential samples in the tests.
 
 ## 6. Correlation, concentration and risk contribution
 
@@ -294,8 +347,22 @@ assets and the covariance `Sigma` of their returns over the analysis dates:
   Richard and Roncalli, 2013). With uncorrelated assets `w_i ~ 1 / sigma_i`; volatilities 1 and
   2 give two thirds and one third.
 
-Both depend entirely on the sample covariance, which is noisy; minimum risk in particular tends
-to concentrate in the calmest assets. They are comparisons, not recommendations.
+Optimisers magnify errors in their inputs (Kolm, Tutuncu and Fabozzi 2014), so the interface
+applies two guards:
+
+- **Shrinkage.** The covariance is the Ledoit and Wolf (2004) estimator
+  `delta * m I + (1 - delta) S`: the sample covariance `S` (divided by `T`) pulled towards equal,
+  uncorrelated variances `m I`, with `delta = min(b^2, d^2) / d^2`, where `d^2 = ||S - m I||^2`
+  and `b^2 = mean_t ||x_t x_t' - S||^2 / T` under the norm `||A||^2 = trace(A A') / N`. Short
+  histories or many assets give more shrinkage; 27 years of daily data on five assets give
+  almost none (0.3%).
+- **Largest weight.** Minimum risk accepts a cap `w_i <= cap` (at least `1/n`). The projection
+  becomes `clip(v - tau, 0, cap)` with `tau` found by bisection so the weights sum to one. With
+  variances 1, 4 and 4 the uncapped weights are 2/3, 1/6, 1/6; a 50% cap gives 0.5, 0.25, 0.25.
+  Equal risk is not capped: its weights follow inverse risk and are rarely concentrated.
+
+Both suggestions still depend on the sample; without a cap, minimum risk tends to concentrate in
+the calmest assets. They are comparisons, not recommendations.
 
 ## 13a. Stress tests
 
@@ -328,8 +395,11 @@ and Ito (2008) palette, and its dash patterns differ between lines so colour is 
 
 ## 15. Limitations
 
-- Rebalancing is free: resets charge no trading costs or taxes. Contributions to risk and the
-  stress tests use the target weights, not the drifted ones.
+- Trading costs are proportional to turnover only (no spreads that grow with size, market
+  impact or taxes), and the initial purchase is free. Contributions to risk and the stress tests
+  use the target weights, not the drifted ones.
+- EVT figures are unconditional: they describe the whole sample's tail, not the current level
+  of volatility, and depend on the 90% threshold.
 - Long-only. Shorts, leverage and derivatives are not supported.
 - One currency. Prices are assumed to be in the same currency and to be total-return or
   adjusted prices. Dividends, splits, fees, taxes and trading costs are not modelled; the
@@ -365,3 +435,25 @@ and Ito (2008) palette, and its dash patterns differ between lines so colour is 
   the l1-Ball for Learning in High Dimensions. *Proceedings of ICML 2008*.
 - Griveau-Billion, T., Richard, J.-C. and Roncalli, T. (2013). A Fast Algorithm for Computing
   High-dimensional Risk Parity Portfolios. arXiv:1311.4057.
+- Geboers, H., Depaire, B. and Annaert, J. (2022). A review on drawdown risk measures and their
+  implications for risk management. *Journal of Economic Surveys*. doi:10.1111/joes.12520.
+- Chekhlov, A., Uryasev, S. and Zabarankin, M. (2005). Drawdown Measure in Portfolio
+  Optimization. *International Journal of Theoretical and Applied Finance* 8(1).
+- Martin, P. and McCann, B. (1989). *The Investor's Guide to Fidelity Funds*. Wiley.
+- Young, T. W. (1991). Calmar Ratio: A Smoother Tool. *Futures* 20(1).
+- Bozovic, M. (2020). Portfolio Tail Risk: A Multivariate Extreme Value Theory Approach.
+  *Entropy* 22(12), 1425. doi:10.3390/e22121425.
+- Pickands, J. (1975). Statistical Inference Using Extreme Order Statistics. *Annals of
+  Statistics* 3(1).
+- McNeil, A. J. and Frey, R. (2000). Estimation of Tail-Related Risk Measures for Heteroscedastic
+  Financial Time Series: an Extreme Value Approach. *Journal of Empirical Finance* 7(3-4).
+- Grimshaw, S. D. (1993). Computing Maximum Likelihood Estimates for the Generalized Pareto
+  Distribution. *Technometrics* 35(2).
+- Kolm, P. N., Tutuncu, R. and Fabozzi, F. J. (2014). 60 Years of Portfolio Optimization:
+  Practical Challenges and Current Trends. *European Journal of Operational Research* 234(2).
+  doi:10.1016/j.ejor.2013.10.060.
+- Ledoit, O. and Wolf, M. (2004). A Well-Conditioned Estimator for Large-Dimensional Covariance
+  Matrices. *Journal of Multivariate Analysis* 88(2).
+- Fama, E. F. and French, K. R. Data Library: 5 Industry Portfolios and Fama/French 3 Factors,
+  daily. https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html (data to
+  October 2026).

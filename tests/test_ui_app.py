@@ -159,7 +159,7 @@ def test_the_screenshot_section_is_hidden_when_the_operator_disables_it(
 def test_reading_a_screenshot_then_confirming_changes_the_weights(fake: Fake) -> None:
     fake.reply["body"] = _answer(
         [
-            {"ticker": "syn_eq_us", "market_value": 6000, "weight_percent": None},
+            {"ticker": "us_tech", "market_value": 6000, "weight_percent": None},
             {"ticker": "US_HEALTH", "market_value": 4000, "weight_percent": None},
         ]
     )

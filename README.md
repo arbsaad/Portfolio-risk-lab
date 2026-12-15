@@ -29,7 +29,8 @@ python -m pip install -e ".[app,data]"
 portfolio-risk-lab
 ```
 
-A browser tab opens at `http://localhost:8501` showing the synthetic sample portfolio. Switch
+A browser tab opens at `http://localhost:8501` showing the built-in sample: 27 years of real US
+industry and market returns. Switch
 the sidebar to **Upload CSV files** to analyse your own prices and weights. If the
 `portfolio-risk-lab` command is not found, `python -m portfolio_risk` does the same thing.
 Stop the app with Ctrl+C in the terminal. The `data` extra adds price download from Yahoo
@@ -39,8 +40,10 @@ Finance; leave it out (`".[app]"`) and the *Search and download* option is hidde
 
 ## Screenshots
 
-All screenshots use synthetic data and a fake price provider (`scripts/demo_app.py`); nothing
-here is real market data. They are regenerated with `python scripts/capture_screenshots.py`.
+The screenshots are regenerated with `python scripts/capture_screenshots.py`, which serves the
+bundled US sample through an offline stand-in for the download provider (`scripts/demo_app.py`).
+Most were taken before the sample switched to real data and still show the earlier simulated
+series; the PDF report image is current.
 
 | | |
 |---|---|
@@ -56,7 +59,7 @@ here is real market data. They are regenerated with `python scripts/capture_scre
 | ![PDF](screenshots/report-pdf.png) PDF report, page 1 | ![Excel](screenshots/report-excel.png) Excel workbook, summary sheet |
 | ![Colour-blind PDF](screenshots/report-pdf-colour-blind.png) Colour-blind-safe style, Monte Carlo page | |
 
-Example exports (synthetic data, every section): [examples/sample_report.pdf](examples/sample_report.pdf),
+Example exports (bundled US sample, every section): [examples/sample_report.pdf](examples/sample_report.pdf),
 [examples/sample_report.xlsx](examples/sample_report.xlsx) and the colour-blind-safe style,
 [examples/sample_report_colour_blind.pdf](examples/sample_report_colour_blind.pdf).
 
@@ -76,14 +79,17 @@ Implemented:
 - Total return, annualised return, wealth index
 - Annualised volatility, Sharpe ratio, Sortino ratio
 - Drawdown series, maximum drawdown with peak, trough and recovery dates, longest underwater
-  duration, current drawdown
-- Historical and parametric (normal) VaR and CVaR at configurable confidence levels
+  duration, current drawdown; average drawdown (pain index), Ulcer index and conditional
+  drawdown at risk, with Calmar, pain and Martin ratios (Geboers et al. 2022)
+- Historical, parametric (normal) and extreme-value (generalized Pareto tail) VaR and CVaR at
+  configurable confidence levels (Bozovic 2020)
 - Correlation and covariance, Herfindahl-Hirschman concentration, effective number of
   positions, contribution to risk
 - Beta, annualised alpha, tracking error, information ratio against a benchmark
 - CSV loading with line-specific errors, and validation of dates, prices, missing data, sample
   length, suspicious price jumps, weights, column alignment and annualisation frequency
-- Seeded synthetic sample data
+- Built-in sample of real data: daily US industry and market returns, 2000 to 2026, from the
+  Kenneth R. French Data Library
 - Streamlit interface: sample or uploaded CSV data, editable weights, benchmark selection,
   tabs for performance, risk, correlation, benchmark, tearsheet, comparison, Monte Carlo and
   alpha decay, and an assumptions summary
@@ -110,10 +116,13 @@ Implemented:
   holdings, plus benchmark-relative statistics, a monthly return grid, calendar-year returns,
   rolling volatility, Sharpe and beta, and the five deepest drawdown episodes.
 - **Rebalancing choice:** every period (constant weights), monthly, quarterly, annually or never
-  (buy-and-hold). Every figure, comparison and report follows the choice.
+  (buy-and-hold), with an optional trading cost on each reset and the annual turnover it implies.
+  Every figure, comparison and report follows the choice.
 - **Portfolio comparison:** save weight sets under a name (kept in the session, or as JSON) and
   compare up to five on identical dates: statistics, holdings, concentration, return correlation.
-  One click adds suggested weights to compare against: minimum risk and equal risk (risk parity).
+  One click adds suggested weights to compare against: minimum risk (with an optional largest
+  weight) and equal risk (risk parity), both from a Ledoit-Wolf shrunk covariance (Kolm et al.
+  2014).
 - **Stress tests:** what a fall of one holding, or of the market (through each holding's beta),
   would cost, in percent and in money, plus the worst days, weeks and months in the data.
 - **Monte Carlo projection:** Gaussian, Student-t, historical-bootstrap and block-bootstrap
@@ -133,18 +142,23 @@ Not implemented yet: time-weighted and money-weighted returns, factor regression
 
 ## Example
 
-Results for the bundled **synthetic** sample (six simulated assets, 756 daily returns, constant
-weights). These numbers describe simulated data, not any real market.
+Results for the bundled sample: five US industry portfolios (30% technology, 20% consumer, 20%
+health, 15% manufacturing, 15% other), 6,748 daily returns from 3 January 2000 to 30 October
+2026, constant weights, against the whole US market.
 
 | Statistic | Value |
 |---|---|
-| Total return | 22.66% |
-| Annualised return | 7.05% |
-| Annualised volatility | 10.30% |
-| Sharpe ratio (risk-free 0%) | 0.71 |
-| Maximum drawdown | -11.65% (peak 2022-08-15, trough 2023-04-10, recovered 2023-11-15) |
-| 95% one-day historical VaR | 1.00% |
-| Beta to the synthetic benchmark | 0.94 |
+| Total return | 977.75% |
+| Annualised return | 9.28% |
+| Annualised volatility | 18.65% |
+| Sharpe ratio (risk-free 0%) | 0.57 |
+| Maximum drawdown | -50.15% (peak 2007-10-09, trough 2009-03-09, recovered 2011-02-04) |
+| 95% one-day VaR: historical, normal, EVT | 1.79%, 1.89%, 1.80% |
+| 99% one-day VaR: historical, normal, EVT | 3.28%, 2.69%, 3.33% |
+| Beta to the US market | 0.95 |
+
+The 99% row shows why the tail model matters: real daily losses have heavier tails than the
+normal distribution allows.
 
 ## Technology
 
@@ -202,14 +216,14 @@ are set in `.streamlit/config.toml` and `src/portfolio_risk/ui/theme.py`.
 Input files are a wide price table and a weights file:
 
 ```csv
-date,SYN_EQ_US,SYN_GOVT,SYN_BENCH
-2022-01-03,100.0000,100.0000,100.0000
+date,US_TECH,US_HEALTH,US_MARKET
+2000-01-03,101.6300,99.4200,99.3100
 ```
 
 ```csv
 ticker,weight
-SYN_EQ_US,0.30
-SYN_GOVT,0.70
+US_TECH,0.30
+US_HEALTH,0.70
 ```
 
 To use the interface instead, run `portfolio-risk-lab`; see [Quick start](#quick-start) and
@@ -218,9 +232,10 @@ To use the interface instead, run `portfolio-risk-lab`; see [Quick start](#quick
 ```python
 from portfolio_risk import AnalysisConfig, analyse, load_prices, load_weights
 
-prices = load_prices("examples/sample_prices_synthetic.csv")
-weights = load_weights("examples/sample_weights_synthetic.csv")
-result = analyse(prices, weights, AnalysisConfig(), benchmark="SYN_BENCH")
+prices = load_prices("src/portfolio_risk/data/sample_prices.csv")  # or your own file
+weights = load_weights("examples/sample_weights.csv")
+config = AnalysisConfig(rebalancing="monthly", cost_bps=10)
+result = analyse(prices, weights, config, benchmark="US_MARKET")
 
 print(result.performance.sharpe_ratio)
 print(result.performance.drawdown.max_drawdown)
@@ -242,9 +257,9 @@ src/portfolio_risk/   library (see docs/architecture.md)
   vision/             optional screenshot import (bring your own key)
   ui/                 Streamlit interface, tab views, charts, theme and report-style panels
 tests/                unit, property-based, malformed-input, report and interface tests
-examples/             synthetic sample prices and weights
+examples/             sample weights, holdings image and example reports
 scripts/              sample data, example reports, screenshot capture, browser check
-screenshots/          interface screenshots (synthetic data)
+screenshots/          interface screenshots
 streamlit_app.py      entry point for Streamlit Community Cloud
 docs/                 methodology, architecture, user guide, roadmap, verification checklist
 ```
@@ -256,7 +271,7 @@ python -m pytest --cov
 ruff check . && ruff format --check . && mypy
 ```
 
-The suite has 554 tests. Each metric is checked against a value worked by hand (the working is
+The suite has 570 tests. Each metric is checked against a value worked by hand (the working is
 in the test and in [docs/methodology.md](docs/methodology.md)), against properties that must
 always hold (contributions sum to 1, CVaR is at least VaR, drawdown is within [-1, 0]), and
 against malformed input. Reports are checked by reading the generated PDF and workbook back.
@@ -309,9 +324,12 @@ The interface bundles one font, Inter, under the SIL Open Font License 1.1
 (`src/portfolio_risk/ui/fonts/`, licence text alongside). It is embedded in the page, so the
 interface requests nothing from a font service.
 
-The only data in this repository is **synthetic**, generated by `scripts/generate_sample.py`
-from a seeded simulation. It is not derived from any market data vendor. Future releases may
-document further optional sources such as FRED.
+The built-in sample (`src/portfolio_risk/data/sample_prices.csv`) is built from the
+[Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html):
+daily value-weighted returns of the five industry portfolios and of the US market (Mkt-RF plus
+RF), with dividends, turned into index levels. The library's files carry "Copyright Eugene F.
+Fama and Kenneth R. French" and are built from CRSP data; they are free to download and widely
+used in research and teaching, credited here. `scripts/fetch_sample_data.py` rebuilds the file.
 
 The optional *Search and download* feature fetches prices from Yahoo Finance at the user's
 request through the unofficial `yfinance` library. Yahoo's terms limit that data to personal use;

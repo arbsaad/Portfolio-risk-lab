@@ -1,7 +1,8 @@
 """Regenerate the interface screenshots used in the README and the documentation vault.
 
-Starts ``scripts/demo_app.py`` (the real interface with an offline, clearly synthetic price
-source and a local fake vision API) and drives it with Playwright. No network or API key is used.
+Starts ``scripts/demo_app.py`` (the real interface with an offline copy of the bundled US
+sample as its price source, and a local fake vision API) and drives it with Playwright. No
+network or API key is used.
 
     python -m pip install playwright && python -m playwright install chromium
     python scripts/capture_screenshots.py [--out screenshots]
@@ -194,7 +195,7 @@ def scene_download(page: Page, url: str, out: Path) -> None:
         page.wait_for_timeout(300)
     page.keyboard.press("Escape")
     shoot(page, out, "default-list.png")
-    page.get_by_label("Find a ticker").fill("demo")
+    page.get_by_label("Find a ticker").fill("US_")
     page.get_by_label("Find a ticker").press("Enter")
     page.wait_for_selector("text=Add to portfolio", timeout=30_000)
     page.wait_for_timeout(500)
@@ -202,13 +203,13 @@ def scene_download(page: Page, url: str, out: Path) -> None:
     page.get_by_role("button", name="Add to portfolio").click()
     page.wait_for_timeout(800)
     tickers = page.get_by_role("combobox", name="Tickers")
-    for symbol in ("DEMO.B", "DEMO.C"):
+    for symbol in ("US_TECH", "US_HEALTH"):
         tickers.click()
         tickers.fill(symbol)
         tickers.press("Enter")
         page.wait_for_timeout(500)
     bench = page.get_by_placeholder("for example ^GSPC")
-    bench.fill("DEMO.IDX")
+    bench.fill("US_MARKET")
     bench.press("Enter")
     page.get_by_text("Weekly, last price of the week").click()
     page.get_by_role("combobox", name="Base currency").click()
@@ -223,8 +224,8 @@ def scene_import(page: Page, url: str, out: Path, fake: object, workdir: Path) -
     holdings = ROOT / "examples" / "sample_holdings_screenshot.png"
     prices = workdir / "prices.csv"
     sample_prices().to_csv(prices, float_format="%.4f")
-    names = ["US_TECH", "US_CONSUMER", "US_MANUFACTURING", "US_HEALTH", "US_OTHER", "SYN_COMMOD"]
-    values = [30000, 15000, 10000, 25000, 10000, 10000]
+    names = ["US_TECH", "US_CONSUMER", "US_HEALTH", "US_MANUFACTURING", "US_OTHER"]
+    values = [30000, 20000, 20000, 15000, 15000]
     fake.reply["body"] = {  # type: ignore[attr-defined]
         "content": [
             {

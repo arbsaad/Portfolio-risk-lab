@@ -8,7 +8,8 @@ Install with `python -m pip install -e ".[app]"` and run `portfolio-risk-lab` (o
 `python -m portfolio_risk`). Extra arguments go to Streamlit, for example
 `portfolio-risk-lab --server.port 8600`.
 
-1. **Data.** Pick *Synthetic sample* to look around, or *Upload CSV files* and add a prices file
+1. **Data.** Pick *US market sample* to look around (real daily returns of five US industry
+   portfolios and the US market, 2000 to 2026), or *Upload CSV files* and add a prices file
    and, optionally, a weights file (equal weights if omitted). The *Need a template?* section
    downloads files in the right shape. Tick *Sort dates if out of order* if your file runs
    newest first.
@@ -48,7 +49,9 @@ Uploaded files stay in memory for the session and are not saved.
 
 - **Rebalancing** (in Settings, not a tab) sets how often holdings are reset to the target
   weights: every period (constant weights), monthly, quarterly, annually or never
-  (buy-and-hold). Every figure, the comparison and the reports use it.
+  (buy-and-hold). *Trading cost (bp)* charges that many basis points on every amount traded at
+  a reset; the caption and the Assumptions tab show the cost and the annual turnover. Every
+  figure, the comparison and the reports use both.
 - **Stress.** Enter a fall (20% by default) and a portfolio value. One table shows what the fall
   of each single holding would cost; with a benchmark, another estimates a market-wide fall
   holding by holding from each one's beta. Below are the worst days, calendar weeks and months
@@ -61,7 +64,8 @@ Uploaded files stay in memory for the session and are not saved.
   session otherwise). Shows statistics, holdings, concentration and the correlation of the
   portfolios' returns. *Compare with suggested weights* adds Minimum risk (the lowest-volatility
   long-only mix) and Equal risk (each holding adds the same share of risk), both estimated from
-  the same data.
+  the same data with a Ledoit-Wolf shrunk covariance. *Largest weight in Minimum risk* keeps any
+  one holding at or below the share you set.
 - **Monte Carlo.** Choose one or more return models (Gaussian, Student-t, historical bootstrap,
   block bootstrap), horizon, number of simulations, frequency, rebalancing, expected-return
   treatment (historical average or zero), transaction cost, the drawdown to flag, the target
@@ -133,9 +137,9 @@ read. The data flow and limits are in [SECURITY.md](../SECURITY.md).
 A CSV with a `date` column followed by one column of prices per ticker.
 
 ```csv
-date,SYN_EQ_US,SYN_GOVT,SYN_BENCH
-2022-01-03,100.0000,100.0000,100.0000
-2022-01-04,101.2787,99.3232,100.5258
+date,US_TECH,US_HEALTH,US_MARKET
+2000-01-03,101.6300,99.4200,99.3100
+2000-01-04,96.4164,95.0555,95.2979
 ```
 
 - Dates are `YYYY-MM-DD`, unique, and in ascending order.
@@ -152,8 +156,8 @@ date,SYN_EQ_US,SYN_GOVT,SYN_BENCH
 
 ```csv
 ticker,weight
-SYN_EQ_US,0.30
-SYN_GOVT,0.70
+US_TECH,0.30
+US_HEALTH,0.70
 ```
 
 - Fractions that sum to 1, not percentages.
@@ -166,11 +170,11 @@ SYN_GOVT,0.70
 ```python
 from portfolio_risk import AnalysisConfig, analyse, load_prices, load_weights
 
-prices = load_prices("examples/sample_prices_synthetic.csv")
-weights = load_weights("examples/sample_weights_synthetic.csv")
+prices = load_prices("src/portfolio_risk/data/sample_prices.csv")
+weights = load_weights("examples/sample_weights.csv")
 
 config = AnalysisConfig(periods_per_year=252, risk_free_annual=0.0)
-result = analyse(prices, weights, config, benchmark="SYN_BENCH")
+result = analyse(prices, weights, config, benchmark="US_MARKET")
 
 print(result.performance.sharpe_ratio)
 print(result.performance.drawdown.max_drawdown)
@@ -181,7 +185,10 @@ print(result.warnings)
 
 `AnalysisResult` fields: `performance`, `var` (one entry per confidence level), `correlation`,
 `asset_table`, `hhi`, `effective_positions`, `risk_contribution`, `benchmark`, `wealth`,
-`drawdowns`, `portfolio_returns`, and `warnings`.
+`drawdowns`, `portfolio_returns`, `benchmark_returns`, `annual_turnover` and `warnings`.
+`result.performance` also holds `calmar_ratio`, `pain_ratio` and `martin_ratio`;
+`result.performance.drawdown` holds `pain_index`, `ulcer_index` and `conditional_drawdown`; each
+`result.var` entry adds `evt_var` and `evt_cvar` (NaN when the tail cannot be fitted).
 
 ### Configuration
 
@@ -193,6 +200,7 @@ print(result.warnings)
 | `confidence_levels` | (0.95, 0.99) | VaR and CVaR levels. |
 | `min_observations` | 60 | Fewest returns accepted. |
 | `rebalancing` | `"every period"` | How often weights are reset: `every period`, `monthly`, `quarterly`, `annually` or `never`. |
+| `cost_bps` | 0.0 | Trading cost in basis points of each amount bought or sold at a reset (0 to 500). |
 
 `analyse(..., normalise_weights=True)` rescales weights that do not sum to 1 and records a
 warning, instead of rejecting them.
@@ -226,10 +234,13 @@ Full definitions are in [methodology.md](methodology.md).
 
 ## Sample data
 
-`examples/sample_prices_synthetic.csv` and `examples/sample_weights_synthetic.csv` are
-**synthetic**. They come from a seeded simulation (`scripts/generate_sample.py`), describe no real
-security, and should not be read as market history. Regenerate them with:
+`src/portfolio_risk/data/sample_prices.csv` is real market history: daily value-weighted returns,
+dividends included, of the five US industry portfolios (consumer, manufacturing, technology,
+health, other) and of the whole US market, from the Kenneth R. French Data Library, turned into
+index levels starting at 100 on 31 December 1999. They are portfolios built by researchers from
+CRSP data, not funds you can buy. `examples/sample_weights.csv` holds the sample weights.
+Rebuild the prices from the library with:
 
 ```bash
-python scripts/generate_sample.py
+python scripts/fetch_sample_data.py
 ```

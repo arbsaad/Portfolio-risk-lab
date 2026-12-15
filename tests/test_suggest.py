@@ -87,7 +87,7 @@ def test_shrinkage_matches_the_ledoit_wolf_formula_term_by_term() -> None:
     m = np.trace(s) / n
 
     def norm(a: np.ndarray) -> float:
-        return float(np.trace(a @ a.T)) / n
+        return float(np.trace(a @ a.T) / n)
 
     d2 = norm(s - m * np.eye(n))
     b2 = min(sum(norm(np.outer(row, row) - s) for row in c) / t**2, d2)

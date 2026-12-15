@@ -2,7 +2,7 @@
 
 Both use only NumPy. They describe the sample the covariance came from, so they are a starting
 point for comparison, not a recommendation. Sample covariances are noisy and optimisers magnify
-the noise (Kolm, Tutuncu and Fabozzi 2014, section 3), so ``shrunk_covariance`` pulls the
+the noise (Kolm, Tutuncu and Fabozzi 2014, on estimation error), so ``shrunk_covariance`` pulls the
 estimate towards a simpler target first, and ``max_weight`` keeps any one holding below a limit.
 """
 
