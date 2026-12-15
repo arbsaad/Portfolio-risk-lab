@@ -31,7 +31,9 @@ src/portfolio_risk/
 ├── benchmark.py     beta, alpha, tracking error, information ratio
 ├── analysis.py      analyse(): runs everything and returns one AnalysisResult
 ├── tearsheet.py     20 statistic rows, monthly and calendar-year tables, rolling statistics
-├── comparison.py    compare(): several constant-weight portfolios on common dates; JSON store
+├── comparison.py    compare(): several portfolios on common dates; JSON store
+├── suggest.py       minimum-risk and equal-risk (risk parity) long-only weights
+├── stress.py        holding and market shocks, worst periods on record
 ├── decay.py         alpha decay: rolling-window statistics, oriented z-scores, ratings
 ├── simulation/      Monte Carlo: models, engine (rebalancing, costs), per-path statistics, run
 │   ├── models.py      Gaussian, Student-t, bootstrap and block bootstrap behind one protocol
@@ -109,7 +111,7 @@ weights.csv ──load_weights─▶ Series ────┤
 
 | Decision | Reason | Trade-off |
 |---|---|---|
-| Constant weights | Exact risk decomposition and a simple, honest assumption for the MVP. | Does not match a buy-and-hold portfolio. Planned for the transactions-ledger release. |
+| Rebalancing rule, default every period | Every period keeps the risk decomposition exact; monthly, quarterly, annual and buy-and-hold rules match how people actually hold. | Resets are free; risk contributions use target weights. Real transactions (TWR, XIRR) still need a ledger. |
 | Simple returns | Weighted sums across assets are exact. | Compounding uses `log1p`/`expm1` internally for numerical accuracy. |
 | `annualisation` is a parameter | A hard-coded 252 silently mis-scales weekly or crypto data. | The user must set it; a mismatch warns. |
 | Reject rather than interpolate missing data | Silent filling distorts correlations and tails. | Messy files fail until fixed. |
@@ -122,7 +124,7 @@ weights.csv ──load_weights─▶ Series ────┤
 
 | Component | Notes |
 |---|---|
-| Cash-flow input, TWR, XIRR, buy-and-hold | After the MVP. |
+| Cash-flow input, TWR, XIRR | After the MVP. |
 
 ## Testing strategy
 

@@ -14,6 +14,22 @@ from portfolio_risk.analysis import AnalysisResult
 NOT_AVAILABLE = "n/a"
 
 
+REBALANCING_LABELS = {
+    "every period": "Every period (constant weights)",
+    "monthly": "Monthly",
+    "quarterly": "Quarterly",
+    "annually": "Annually",
+    "never": "Never (buy-and-hold)",
+}
+REBALANCING_SHORT = {
+    "every period": "constant weights",
+    "monthly": "rebalanced monthly",
+    "quarterly": "rebalanced quarterly",
+    "annually": "rebalanced annually",
+    "never": "buy-and-hold",
+}
+
+
 def html_table(frame: pd.DataFrame) -> str:
     """A small read-only table as escaped HTML.
 

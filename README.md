@@ -107,8 +107,13 @@ Implemented:
 - **Classic tearsheet:** 20 statistics side by side for the portfolio, benchmark and up to four
   holdings, plus benchmark-relative statistics, a monthly return grid, calendar-year returns,
   rolling volatility, Sharpe and beta, and the five deepest drawdown episodes.
+- **Rebalancing choice:** every period (constant weights), monthly, quarterly, annually or never
+  (buy-and-hold). Every figure, comparison and report follows the choice.
 - **Portfolio comparison:** save weight sets under a name (kept in the session, or as JSON) and
   compare up to five on identical dates: statistics, holdings, concentration, return correlation.
+  One click adds suggested weights to compare against: minimum risk and equal risk (risk parity).
+- **Stress tests:** what a fall of one holding, or of the market (through each holding's beta),
+  would cost, in percent and in money, plus the worst days, weeks and months in the data.
 - **Monte Carlo projection:** Gaussian, Student-t, historical-bootstrap and block-bootstrap
   models, rebalancing and transaction costs, a seeded fan chart, percentile tables, loss, drawdown
   and target probabilities, horizon VaR and expected shortfall, and bull, base, bear and severe
@@ -122,8 +127,7 @@ Implemented:
   white print style), accent, line colours, width and dash pattern, per-series overrides, paper
   tone and font, saved and loaded as JSON. The app's chart lines can also be colour-blind safe.
 
-Not implemented yet: time-weighted and money-weighted returns, buy-and-hold drift, factor
-regression, regimes.
+Not implemented yet: time-weighted and money-weighted returns, factor regression, regimes.
 
 ## Example
 
@@ -181,6 +185,7 @@ For development, install `".[dev]"` instead. The interface needs Streamlit 1.58 
 | `mar_annual` | 0.0 | Minimum acceptable annual return for Sortino |
 | `confidence_levels` | (0.95, 0.99) | VaR and CVaR levels |
 | `min_observations` | 60 | Fewest returns accepted |
+| `rebalancing` | "every period" | How often weights are reset: every period, monthly, quarterly, annually, never |
 
 Three environment variables are read, all optional and all documented in `.env.example`:
 `PORTFOLIO_RISK_DISABLE_DOWNLOAD=1` hides the price download, `PORTFOLIO_RISK_DISABLE_IMPORT=1`
@@ -249,7 +254,7 @@ python -m pytest --cov
 ruff check . && ruff format --check . && mypy
 ```
 
-The suite has 529 tests. Each metric is checked against a value worked by hand (the working is
+The suite has 548 tests. Each metric is checked against a value worked by hand (the working is
 in the test and in [docs/methodology.md](docs/methodology.md)), against properties that must
 always hold (contributions sum to 1, CVaR is at least VaR, drawdown is within [-1, 0]), and
 against malformed input. Reports are checked by reading the generated PDF and workbook back.
@@ -271,14 +276,15 @@ Detailed status is in [docs/roadmap.md](docs/roadmap.md).
 2. **GCC support:** Gulf trading calendars, local benchmark shortcuts, Shariah-screen flag,
    Arabic and right-to-left layout.
 3. **Done:** price download, base-currency conversion, PDF and Excel export with selectable
-   sections and styles, theme customiser, Monte Carlo, alpha decay, tearsheet, comparison.
+   sections and styles, theme customiser, Monte Carlo, alpha decay, tearsheet, comparison,
+   rebalancing choice, suggested weights, stress tests.
 4. **Next:** harden the screenshot import (real provider tests, downscale images, strip metadata).
-5. **Then:** transactions input, time-weighted and money-weighted returns (XIRR), buy-and-hold.
+5. **Then:** transactions input, time-weighted and money-weighted returns (XIRR).
 6. **Later:** regimes, factor regression.
 
 ## Known limitations
 
-- Constant, long-only weights. No buy-and-hold drift, shorts or leverage.
+- Long-only weights, reset by a rebalancing rule at no cost. No shorts or leverage.
 - Currency conversion exists only for downloaded prices (provider exchange rates, last rate on or
   before each date); uploaded CSVs are never converted. Prices assumed adjusted; no fees, taxes or dividends are modelled.
 - VaR and the annualised ratios rely on assumptions (a representative sample, serially

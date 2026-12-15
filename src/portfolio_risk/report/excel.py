@@ -32,6 +32,7 @@ from portfolio_risk.report.inputs import ReportInputs, resolve
 from portfolio_risk.report.look import make_look, use
 from portfolio_risk.report.meta import ASSUMPTIONS, DISCLAIMER, ReportMeta
 from portfolio_risk.report.style import ReportStyle
+from portfolio_risk.returns import REBALANCING_NOTES
 from portfolio_risk.ui import formatting
 
 
@@ -77,9 +78,10 @@ def _summary(wb: Workbook, result: AnalysisResult, meta: ReportMeta, accent: str
         if meta.risk_free_source
         else " (source not recorded)."
     )
-    for i, text in enumerate([*ASSUMPTIONS, rf], start=row + 1):
+    rebalancing = f"Rebalancing: weights are {REBALANCING_NOTES[result.config.rebalancing]}."
+    for i, text in enumerate([*ASSUMPTIONS, rebalancing, rf], start=row + 1):
         paragraph(ws, i, text)
-    note_row = row + len(ASSUMPTIONS) + 3
+    note_row = row + len(ASSUMPTIONS) + 4
     paragraph(ws, note_row, DISCLAIMER, font=Font(italic=True, color="666666"))
     for text in result.warnings:
         note_row += 1

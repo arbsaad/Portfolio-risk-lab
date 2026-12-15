@@ -147,7 +147,8 @@ def comparison(wb: Workbook, inputs: ReportInputs, accent: str) -> None:
     title(ws, "Portfolio comparison", accent)
     ws["A2"] = (
         f"{formatting.day(comp.start)} to {formatting.day(comp.end)}; "
-        f"{comp.observations} observations; constant weights; common dates"
+        f"{comp.observations} observations; "
+        f"{formatting.REBALANCING_SHORT[comp.rebalancing]}; common dates"
     )
     row = _put_statistics(ws, 4, comp.table, accent)
     _section_title(ws, row, "Holdings (weights)", accent)

@@ -69,7 +69,7 @@ def analyse(
     *,
     normalise_weights: bool = False,
 ) -> AnalysisResult:
-    """Analyse a constant-weight portfolio.
+    """Analyse a long-only portfolio rebalanced to its target weights as ``config`` says.
 
     ``prices`` holds one column per weighted asset, plus the ``benchmark`` column if given.
     Weights must be long-only and sum to one unless ``normalise_weights`` is true.
@@ -88,7 +88,7 @@ def analyse(
     ppy = config.periods_per_year
     period_returns = returns.simple_returns(levels)
     asset_returns = period_returns[list(weights.index)]
-    portfolio = returns.portfolio_returns(asset_returns, weights)
+    portfolio = returns.portfolio_returns(asset_returns, weights, config.rebalancing)
 
     start = pd.Timestamp(levels.index[0])
     wealth = returns.wealth_index(portfolio, start=start)

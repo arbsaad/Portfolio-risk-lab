@@ -13,7 +13,7 @@ future performance, and nothing here is investment advice.
 |---|---|
 | Return type | Simple (arithmetic) period returns, `r_t = P_t / P_{t-1} - 1`, as decimals. |
 | Observations | `n` returns come from `n + 1` prices. All "observation" counts mean returns. |
-| Portfolio weights | Constant and long-only. The portfolio is assumed to be rebalanced to the target weights every period, so `r_p,t = w' r_t`. Buy-and-hold drift is not modelled. |
+| Portfolio weights | Long-only target weights, reset to target according to the rebalancing rule (section 2). The default resets every period, so `r_p,t = w' r_t` (constant weights). |
 | Annualisation factor `m` | Periods per year. Default 252. Use 365 for daily data including weekends, 52 weekly, 12 monthly. The factor is a parameter, never inferred silently; a mismatch with the date spacing produces a warning. |
 | Annual-to-period rates | Geometric: `rate_period = (1 + rate_annual)^(1/m) - 1`. Applies to the risk-free rate and the minimum acceptable return (MAR). |
 | Sign of loss measures | VaR and CVaR are reported as **positive losses** in return units. 0.02 means a 2% loss. |
@@ -30,6 +30,26 @@ With returns `r_1 ... r_n`:
 - **Total return** `R = prod(1 + r_t) - 1`.
 - **Annualised return (CAGR)** `(prod(1 + r_t))^(m/n) - 1`.
 - **Wealth index** `W_0 = 1`, `W_t = W_{t-1} (1 + r_t)`.
+
+### Rebalancing
+
+`AnalysisConfig.rebalancing` sets how often holdings are reset to the target weights:
+`every period` (the default, constant weights), `monthly`, `quarterly`, `annually` or `never`
+(buy-and-hold). Between resets each holding grows with its own returns. The returns are split
+into blocks (calendar months, quarters or years, or one block for `never`), and within a block
+
+`V_t = sum_i w_i * prod(1 + r_i,s)` over the block so far, `r_p,t = V_t / V_(t-1) - 1`,
+
+with `V = 1` just before the block starts. A calendar rule therefore resets at the last
+observation of each month, quarter or year. No trading costs are charged for resets.
+
+Worked example: half in A, which gains 10% in each of two periods, and half in B, which is flat.
+Constant weights give 5% and 5%. Buy-and-hold holds 0.55 and 0.50 after the first period
+(value 1.05) and 0.605 and 0.50 after the second (value 1.105), so the second return is
+`1.105 / 1.05 - 1 = 5.24%`: the winner's larger weight lifts the result.
+
+Risk contributions, concentration and the stress tests use the target weights whatever the rule;
+they describe the portfolio as it stands just after a reset.
 
 ## 3. Volatility and risk-adjusted ratios
 
@@ -253,7 +273,7 @@ would not mean much.
 
 ## 13. Portfolio comparison
 
-Up to five constant-weight portfolios are evaluated on the dates on which every asset used by
+Up to five portfolios, all with the same rebalancing rule, are evaluated on the dates on which every asset used by
 any of them, and the benchmark, has a price, so differences come from the weights and not from
 the sample. Each portfolio is analysed exactly as the main portfolio is. The comparison adds the
 holdings side by side, concentration (the number of holdings, the Herfindahl-Hirschman index
@@ -261,6 +281,37 @@ and the effective number of positions, `1 / HHI`) and the correlation between th
 returns. A portfolio whose return series has zero variance cannot be analysed and is reported
 by name. Weight sets are saved as a versioned JSON document (at most 10 sets, 50 assets, 40
 character names) that is validated on load.
+
+**Suggested weights.** The Compare tab can add two long-only portfolios built from the same
+assets and the covariance `Sigma` of their returns over the analysis dates:
+
+- **Minimum risk** minimises portfolio variance `w' Sigma w` subject to `w >= 0`,
+  `sum(w) = 1`. It is solved by projected gradient descent with step `1 / (2 lambda_max)` and a
+  projection onto the simplex (Duchi et al., 2008). With uncorrelated assets the answer is
+  `w_i ~ 1 / sigma_i^2`; for example variances 1 and 4 give 80% and 20%.
+- **Equal risk** (risk parity) gives every asset the same share of portfolio variance,
+  `w_i (Sigma w)_i / (w' Sigma w) = 1 / n`, by cyclical coordinate descent (Griveau-Billion,
+  Richard and Roncalli, 2013). With uncorrelated assets `w_i ~ 1 / sigma_i`; volatilities 1 and
+  2 give two thirds and one third.
+
+Both depend entirely on the sample covariance, which is noisy; minimum risk in particular tends
+to concentrate in the calmest assets. They are comparisons, not recommendations.
+
+## 13a. Stress tests
+
+The Stress tab applies an instantaneous shock `s` (for example -20%) to the portfolio at its
+target weights:
+
+- **One holding:** the portfolio changes by `w_i * s`.
+- **The market:** each holding moves by `beta_i * s`, where `beta_i = cov(r_i, r_b) / var(r_b)`
+  against the chosen benchmark over the analysis dates; the portfolio changes by
+  `sum(w_i * beta_i) * s`, its beta times the shock. Needs a benchmark.
+- **Worst periods:** the five lowest single-period returns, and the five lowest compounded
+  returns over calendar weeks and calendar months. Groups do not overlap, so one crash appears
+  once per list.
+
+Shocks are linear and ignore how correlations change in a crisis; they show exposure, not
+likelihood. Amounts are the percentages times a portfolio value you enter.
 
 ## 14. Reports
 
@@ -277,8 +328,8 @@ and Ito (2008) palette, and its dash patterns differ between lines so colour is 
 
 ## 15. Limitations
 
-- Constant weights. Real portfolios drift between rebalances; contributions to risk and
-  drawdowns for a buy-and-hold portfolio will differ.
+- Rebalancing is free: resets charge no trading costs or taxes. Contributions to risk and the
+  stress tests use the target weights, not the drifted ones.
 - Long-only. Shorts, leverage and derivatives are not supported.
 - One currency. Prices are assumed to be in the same currency and to be total-return or
   adjusted prices. Dividends, splits, fees, taxes and trading costs are not modelled; the
@@ -310,3 +361,7 @@ and Ito (2008) palette, and its dash patterns differ between lines so colour is 
 - Efron, B. (1979). Bootstrap Methods: Another Look at the Jackknife. *Annals of Statistics* 7(1).
 - Politis, D. N. and Romano, J. P. (1992). A Circular Block-Resampling Procedure for Stationary
   Data. In *Exploring the Limits of Bootstrap*.
+- Duchi, J., Shalev-Shwartz, S., Singer, Y. and Chandra, T. (2008). Efficient Projections onto
+  the l1-Ball for Learning in High Dimensions. *Proceedings of ICML 2008*.
+- Griveau-Billion, T., Richard, J.-C. and Roncalli, T. (2013). A Fast Algorithm for Computing
+  High-dimensional Risk Parity Portfolios. arXiv:1311.4057.

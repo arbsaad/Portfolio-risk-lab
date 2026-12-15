@@ -1,4 +1,4 @@
-"""Compare several constant-weight portfolios on the same data.
+"""Compare several portfolios on the same data and with the same rebalancing rule.
 
 All portfolios are evaluated over the dates on which every asset they use (and the benchmark)
 has a price, so differences between them come from the weights and not from the sample.
@@ -42,6 +42,11 @@ class Comparison:
     start: pd.Timestamp
     end: pd.Timestamp
     observations: int
+
+    @property
+    def rebalancing(self) -> str:
+        """The rebalancing rule every portfolio in the comparison was evaluated with."""
+        return self.results[self.names[0]].config.rebalancing
 
 
 def _clean_name(name: object) -> str:

@@ -29,6 +29,7 @@ from portfolio_risk.report.pdf_parts import (
     multi_line_chart,
     series_colours,
 )
+from portfolio_risk.returns import REBALANCING_NOTES
 from portfolio_risk.tearsheet import calendar_years, monthly_table, tearsheet_table
 from portfolio_risk.ui import compare_tables, decay_tables, formatting, simulation_tables
 from portfolio_risk.ui import tearsheet_tables as ts_tables
@@ -186,7 +187,8 @@ def comparison(c: Context) -> Story:
         *c.head("Portfolio comparison"),
         c.note(
             f"{formatting.day(comp.start)} to {formatting.day(comp.end)}  |  "
-            f"{comp.observations} observations  |  constant weights, common dates"
+            f"{comp.observations} observations  |  "
+            f"{formatting.REBALANCING_SHORT[comp.rebalancing]}, common dates"
         ),
         _wide(ts_tables.metrics_frame(comp.table), c.accent),
         *c.head("Holdings"),
@@ -288,8 +290,9 @@ def assumptions(c: Context) -> Story:
         if c.meta.risk_free_source
         else " (source not recorded)."
     )
+    rebalancing = f"Rebalancing: weights are {REBALANCING_NOTES[c.result.config.rebalancing]}."
     story: Story = [*c.head("Assumptions")]
-    for text in (*ASSUMPTIONS, rf):
+    for text in (*ASSUMPTIONS, rebalancing, rf):
         story.append(Paragraph("&bull; " + escape(text), c.styles["body"]))
     story += [Spacer(1, 8), Paragraph(escape(DISCLAIMER), c.styles["small"])]
     return story

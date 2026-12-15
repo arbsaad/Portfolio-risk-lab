@@ -40,6 +40,7 @@ def test_sample_data_renders_every_section() -> None:
     assert [tab.label for tab in app.tabs if tab.label not in EXPORT_TABS] == [
         "Performance",
         "Risk",
+        "Stress",
         "Correlation",
         "Benchmark",
         "Tearsheet",
@@ -214,3 +215,12 @@ def test_imported_weights_do_not_survive_a_different_prices_file(fake: Fake) -> 
     )
     _uploader(app, "Prices CSV").set_value(("other.csv", other, "text/csv")).run()
     assert not any("imported from a screenshot" in block.value for block in app.markdown)
+
+
+def test_rebalancing_choice_changes_the_numbers_and_says_so() -> None:
+    app = run()
+    every = metric_values(app)["Total return"]
+    selectbox(app, "Rebalancing").set_value("never").run()
+    assert not app.exception
+    assert metric_values(app)["Total return"] != every
+    assert any("buy-and-hold" in c.value for c in app.caption)
