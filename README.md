@@ -14,14 +14,22 @@ Portfolio Risk Lab is a Python library with a small web app on top. You give it 
 weights, and it works out returns, volatility, drawdowns, Value at Risk, concentration, how much
 risk each holding contributes, and how the portfolio compares with a benchmark. Every formula is
 written down in [docs/methodology.md](docs/methodology.md) and checked against a worked example
-in the tests. It is still early (0.2.0 is in preparation), so read the limits near the end
-before you rely on it.
+in the tests. Read the limits near the end before you rely on it.
 
 ![The app showing the built-in US sample](screenshots/overview.png)
 
 ## Trying it
 
-You need Python 3.12 or newer. The steps are the same on macOS, Linux and Windows.
+On a Mac, the easiest way is the download on the
+[latest release](https://github.com/exfps/Portfolio-risk-lab/releases/latest). Get
+`Portfolio-Risk-Lab-1.0.0-mac.zip`, unzip it and double-click `Portfolio Risk Lab.command`. The
+first time, it sets itself up in its own folder, which takes a minute or two, and then the app
+opens in your browser. You need Python 3.12 or newer from
+[python.org](https://www.python.org/downloads/macos/). Because the launcher isn't signed, macOS
+may block it the first time; click *Open Anyway* under Privacy & Security in System Settings.
+The read-me in the zip walks through it.
+
+From the source, the steps are the same on macOS, Linux and Windows:
 
 ```bash
 git clone https://github.com/exfps/portfolio-risk-lab.git

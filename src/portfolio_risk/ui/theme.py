@@ -162,4 +162,5 @@ STREAMLIT_OPTIONS: dict[str, str] = {
     "theme.textColor": TEXT,
     "client.toolbarMode": "minimal",
     "browser.gatherUsageStats": "false",
+    "server.showEmailPrompt": "false",  # a first run would otherwise wait for input in the terminal
 }

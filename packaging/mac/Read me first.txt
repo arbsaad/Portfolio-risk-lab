@@ -1,0 +1,24 @@
+Portfolio Risk Lab for macOS
+
+1. You need Python 3.12 or newer. If you don't have it, install it from
+   https://www.python.org/downloads/macos/ (the standard installer is fine).
+
+2. Double-click "Portfolio Risk Lab.command". A Terminal window opens. The first time,
+   it sets the app up, which needs the internet and takes a minute or two. After that
+   it starts straight away.
+
+3. The app opens in your web browser with a sample portfolio loaded. Keep the Terminal
+   window open while you use it; close it, or press Ctrl+C in it, to stop the app.
+
+If macOS says the file can't be opened because it is from an unidentified developer:
+open System Settings, go to Privacy & Security, scroll down, and click "Open Anyway"
+next to the message about "Portfolio Risk Lab.command". You only need to do this once.
+The launcher is a plain text script, so you can open it in TextEdit first to see what
+it does.
+
+Keep the .whl file in the same folder as the launcher. To remove the app, delete the
+folder "Portfolio Risk Lab" in ~/Library/Application Support.
+
+Everything runs on your own Mac. Nothing you load is uploaded anywhere unless you use
+price download (sends ticker symbols to Yahoo Finance) or screenshot import (sends the
+image to the AI provider you choose). This is an analysis tool, not investment advice.
