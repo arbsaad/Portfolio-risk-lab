@@ -38,7 +38,7 @@ app = [
     "streamlit>=1.58",
     "certifi",
     "reportlab>=4.0",
-    "openpyxl>=3.1",
+    "openpyxl>=3.1.5",
 ]
 data = [
     "yfinance>=0.2.50",
@@ -53,7 +53,7 @@ dev = [
     "mypy>=1.13",
     "pandas-stubs>=2.2",
     "reportlab>=4.0",
-    "openpyxl>=3.1",
+    "openpyxl>=3.1.5",
     "pypdf>=4.0",
 ]
 
