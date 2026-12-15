@@ -39,7 +39,7 @@ TICKERS = "tickers"
 TICKER_BOX = "ticker_box"
 DOWNLOAD = "downloaded_prices"
 MAX_TICKERS = 25
-# A ready-made mix of real funds: US, developed and emerging stocks, Treasuries, corporate bonds, gold.
+# A ready mix of real funds: US, developed and emerging stocks, Treasuries, corporate bonds, gold.
 DEFAULT_TICKERS = ("SPY", "VEA", "VWO", "IEF", "LQD", "GLD")
 ALIGNMENTS: dict[str, Alignment] = {
     "Common trading days (daily)": "common",

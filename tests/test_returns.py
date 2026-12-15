@@ -16,6 +16,7 @@ from portfolio_risk.returns import (
     simple_returns,
     to_period_rate,
     total_return,
+    turnover,
     wealth_index,
 )
 
@@ -130,3 +131,30 @@ def test_non_finite_returns_are_rejected() -> None:
 def test_empty_returns_are_rejected() -> None:
     with pytest.raises(InsufficientDataError):
         total_return(pd.Series([], dtype=float))
+
+
+def _two_assets() -> pd.DataFrame:
+    # Day 1: A +10%, B flat. Every other day nothing moves. Jan 30 to Feb 2 crosses a month.
+    days = pd.to_datetime(["2024-01-30", "2024-01-31", "2024-02-01", "2024-02-02"])
+    return pd.DataFrame({"A": [0.10, 0.0, 0.0, 0.0], "B": [0.0, 0.0, 0.0, 0.0]}, index=days)
+
+
+def test_turnover_by_hand() -> None:
+    w = pd.Series({"A": 0.5, "B": 0.5})
+    # After day 1 the holdings are 0.55 and 0.50, weights 0.55/1.05 and 0.50/1.05. Restoring
+    # 50/50 trades |0.5 - 0.5238| + |0.5 - 0.4762| = 0.05 / 1.05 of the portfolio.
+    daily = turnover(_two_assets(), w, "every period").to_numpy()
+    assert daily == pytest.approx([0.0, 0.05 / 1.05, 0.0, 0.0])
+    monthly = turnover(_two_assets(), w, "monthly").to_numpy()
+    assert monthly == pytest.approx([0.0, 0.0, 0.05 / 1.05, 0.0])  # reset on 1 February
+    assert turnover(_two_assets(), w, "never").sum() == 0.0
+
+
+def test_trading_cost_takes_cost_times_turnover_from_that_period() -> None:
+    w = pd.Series({"A": 0.5, "B": 0.5})
+    gross = portfolio_returns(_two_assets(), w, "every period")
+    net = portfolio_returns(_two_assets(), w, "every period", cost_bps=100.0)
+    assert net.iloc[0] == pytest.approx(gross.iloc[0])  # the first purchase is not charged
+    assert net.iloc[1] == pytest.approx(-0.01 * 0.05 / 1.05)
+    never = portfolio_returns(_two_assets(), w, "never", cost_bps=100.0)
+    assert never.equals(portfolio_returns(_two_assets(), w, "never"))

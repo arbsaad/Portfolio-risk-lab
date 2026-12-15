@@ -33,7 +33,7 @@ from portfolio_risk.decay import DEFAULT_WINDOWS, parse_windows
 from portfolio_risk.io.validation import infer_periods_per_year
 from portfolio_risk.report import filename
 from portfolio_risk.report.inputs import KEYS, SECTIONS, ReportInputs, unavailable
-from portfolio_risk.returns import REBALANCING, REBALANCING_NOTES
+from portfolio_risk.returns import REBALANCING
 from portfolio_risk.sample_data import BENCHMARK, SOURCE_NOTE, sample_prices, sample_weights
 from portfolio_risk.ui import (
     appearance,
@@ -252,6 +252,15 @@ def _sidebar_settings(
         help="How often holdings are reset to the target weights. In between, they drift with "
         "their own returns.",
     )
+    cost = st.number_input(
+        "Trading cost (bp)",
+        min_value=0.0,
+        max_value=500.0,
+        value=0.0,
+        step=5.0,
+        help="Basis points of every amount bought or sold when the weights are reset. "
+        "10 bp is 0.10%.",
+    )
     normalise = st.checkbox("Rescale weights that do not sum to 1", value=False)
     config = AnalysisConfig(
         periods_per_year=periods if periods is not None else 252,
@@ -259,6 +268,7 @@ def _sidebar_settings(
         mar_annual=mar / 100.0,
         confidence_levels=tuple(level / 100.0 for level in levels) or (0.95,),
         rebalancing=rebalancing or REBALANCING[0],
+        cost_bps=float(cost),
     )
     return config, None if benchmark in (None, NO_BENCHMARK) else benchmark, normalise
 
@@ -552,7 +562,7 @@ def _render_assumptions(result: AnalysisResult) -> None:
         f"""
 - **Returns:** simple period returns, `P_t / P_(t-1) - 1`, from {result.observations}
   observations between {formatting.day(result.start)} and {formatting.day(result.end)}.
-- **Weights:** long-only, {REBALANCING_NOTES[config.rebalancing]}.
+- **Weights:** long-only; {formatting.rebalancing_note(result)}.
 - **Annualisation:** {config.periods_per_year} periods per year. Volatility and ratios scale
   by the square root of this, which assumes returns are serially uncorrelated.
 - **Risk-free rate:** {config.risk_free_annual:.2%} annual{rf_note}.
@@ -592,6 +602,7 @@ def _render_results(
         f"{formatting.day(result.start)} to {formatting.day(result.end)}  |  "
         f"{result.observations} observations  |  "
         f"{formatting.REBALANCING_SHORT[result.config.rebalancing]}"
+        + (f", {result.config.cost_bps:g} bp costs" if result.config.cost_bps else "")
     )
     _render_headline(result)
     exports = st.container()  # filled after the tabs, which feed it

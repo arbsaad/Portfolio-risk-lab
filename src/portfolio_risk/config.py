@@ -18,6 +18,8 @@ class AnalysisConfig:
     per-period rates geometrically.
     ``min_observations`` is the minimum number of *returns* an analysis will accept.
     ``rebalancing`` is how often weights are reset to target (see ``returns.REBALANCING``).
+    ``cost_bps`` is the trading cost, in basis points of each amount bought or sold, charged when
+    the weights are reset.
     """
 
     periods_per_year: int = 252
@@ -26,6 +28,7 @@ class AnalysisConfig:
     confidence_levels: tuple[float, ...] = (0.95, 0.99)
     min_observations: int = 60
     rebalancing: str = "every period"
+    cost_bps: float = 0.0
 
     def __post_init__(self) -> None:
         if self.periods_per_year < 1:
@@ -40,6 +43,8 @@ class AnalysisConfig:
             raise ConfigurationError("min_observations must be at least 2.")
         if self.rebalancing not in REBALANCING:
             raise ConfigurationError(f"rebalancing must be one of {list(REBALANCING)}.")
+        if not 0.0 <= self.cost_bps <= 500.0:
+            raise ConfigurationError("cost_bps must be between 0 and 500 basis points.")
 
     @property
     def risk_free_per_period(self) -> float:

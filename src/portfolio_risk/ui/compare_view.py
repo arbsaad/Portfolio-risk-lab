@@ -17,9 +17,12 @@ from portfolio_risk.comparison import (
     weight_sets_from_json,
     weight_sets_to_json,
 )
-from portfolio_risk.exposure import covariance_matrix
 from portfolio_risk.returns import simple_returns
-from portfolio_risk.suggest import minimum_variance_weights, risk_parity_weights
+from portfolio_risk.suggest import (
+    minimum_variance_weights,
+    risk_parity_weights,
+    shrunk_covariance,
+)
 from portfolio_risk.tearsheet import calendar_years
 from portfolio_risk.ui import charts, formatting, report_state, tearsheet_tables, theme
 from portfolio_risk.ui.compare_tables import (
@@ -59,7 +62,8 @@ def _save_current(weights: pd.Series) -> None:
         st.session_state["compare_name"] = ""
 
 
-SUGGESTED = {"Minimum risk": minimum_variance_weights, "Equal risk": risk_parity_weights}
+SUGGESTED = ("Minimum risk", "Equal risk")
+CAP_KEY = "compare_cap"  # largest weight in the minimum-risk portfolio, in percent
 
 
 def _add_suggested(prices: pd.DataFrame, assets: list[str]) -> None:
@@ -68,18 +72,24 @@ def _add_suggested(prices: pd.DataFrame, assets: list[str]) -> None:
     if len(store) + len([n for n in SUGGESTED if n not in store]) > MAX_SAVED:
         st.session_state["compare_message"] = ("error", f"At most {MAX_SAVED} saved portfolios.")
         return
+    cap = float(st.session_state.get(CAP_KEY, 100.0)) / 100.0
     try:
-        sigma = covariance_matrix(simple_returns(prices[assets].dropna()))
-        for name, solve in SUGGESTED.items():
-            store[name] = {str(k): float(v) for k, v in solve(sigma).items() if v > 0}
+        sigma, shrinkage = shrunk_covariance(simple_returns(prices[assets].dropna()))
+        found = {
+            "Minimum risk": minimum_variance_weights(sigma, max(cap, 1.0 / len(assets))),
+            "Equal risk": risk_parity_weights(sigma),
+        }
     except PortfolioRiskError as error:
         st.session_state["compare_message"] = ("error", str(error))
         return
+    for name, weights in found.items():
+        store[name] = {str(k): float(v) for k, v in weights.items() if v > 1e-9}
     st.session_state[CHOSEN] = [CURRENT, *SUGGESTED]
     st.session_state["compare_message"] = (
         "ok",
         "Added Minimum risk (lowest volatility) and Equal risk (each holding adds the same "
-        "share of risk), both estimated from this data.",
+        f"share of risk), both estimated from this data with the covariance shrunk "
+        f"{shrinkage:.1%} towards equal, uncorrelated risk (Ledoit and Wolf).",
     )
 
 
@@ -107,6 +117,16 @@ def _load(upload: UploadedFile) -> None:
 def _controls(current: pd.Series, prices: pd.DataFrame) -> list[str]:
     store = _saved()
     if len(current) > 1:
+        st.number_input(
+            "Largest weight in Minimum risk (%)",
+            min_value=0.0,
+            max_value=100.0,
+            value=100.0,
+            step=5.0,
+            key=CAP_KEY,
+            help="Keeps any one holding at or below this share. Below 100% divided by the "
+            "number of holdings, the weights are equal.",
+        )
         st.button(
             "Compare with suggested weights",
             on_click=_add_suggested,

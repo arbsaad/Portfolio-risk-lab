@@ -101,6 +101,17 @@ def test_suggested_weights_are_added_and_compared() -> None:
     assert "<th>Equal risk</th>" in html
 
 
+def test_the_weight_cap_reaches_the_minimum_risk_portfolio() -> None:
+    app = fresh()
+    app.number_input(key="compare_cap").set_value(40.0).run()
+    app = click(app, "compare_suggest")
+    assert not app.exception
+    minimum = app.session_state["saved_portfolios"]["Minimum risk"]
+    assert max(minimum.values()) <= 0.40 + 1e-9
+    assert sum(minimum.values()) == pytest.approx(1.0)
+    assert any("Ledoit and Wolf" in s.value for s in app.success)
+
+
 def test_the_reserved_name_is_refused() -> None:
     app = fresh()
     app.text_input(key="compare_name").set_value("Current weights").run()

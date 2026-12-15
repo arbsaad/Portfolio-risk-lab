@@ -27,6 +27,12 @@ class DrawdownSummary:
     ``longest_duration_periods`` is the number of periods from a peak to the first
     observation at or above that peak, or to the last observation if it was never regained.
     ``longest_ongoing`` flags the latter case.
+
+    The averaged measures look at the drawdown at every observation, ``D_t >= 0`` as a loss
+    (Geboers, Depaire and Annaert 2022, Table 5): ``pain_index`` is the mean of ``D_t``,
+    ``ulcer_index`` the root mean square of ``D_t`` (Martin and McCann 1989), and
+    ``conditional_drawdown`` the mean of the worst ``1 - CDAR_LEVEL`` share of ``D_t``
+    (Chekhlov, Uryasev and Zabarankin 2005). All three are zero or positive.
     """
 
     max_drawdown: float
@@ -36,6 +42,21 @@ class DrawdownSummary:
     longest_duration_periods: int
     longest_ongoing: bool
     current_drawdown: float
+    pain_index: float = 0.0
+    ulcer_index: float = 0.0
+    conditional_drawdown: float = 0.0
+
+
+CDAR_LEVEL = 0.95
+
+
+def _averaged(drawdown: npt.NDArray[np.float64]) -> tuple[float, float, float]:
+    """Pain index, Ulcer index and conditional drawdown at ``CDAR_LEVEL``, as positive losses."""
+    losses = -drawdown
+    # round() first: (1 - 0.95) * 40 is 2.0000000000000018 in floating point, not 2.
+    count = max(1, int(np.ceil(round((1.0 - CDAR_LEVEL) * losses.size, 9))))
+    worst = np.sort(losses)[::-1][:count]
+    return float(losses.mean()), float(np.sqrt(np.mean(losses**2))), float(worst.mean())
 
 
 def _levels(levels: pd.Series, statistic: str) -> npt.NDArray[np.float64]:
@@ -73,6 +94,7 @@ def summarise_drawdowns(levels: pd.Series) -> DrawdownSummary:
     runs = _underwater_runs(drawdown < 0.0)
     if not runs:
         return DrawdownSummary(0.0, None, None, None, 0, False, current)
+    pain, ulcer, conditional = _averaged(drawdown)
 
     trough = int(np.argmin(drawdown))
     peak = int(np.flatnonzero(drawdown[: trough + 1] == 0.0)[-1])
@@ -92,6 +114,9 @@ def summarise_drawdowns(levels: pd.Series) -> DrawdownSummary:
         longest_duration_periods=duration(longest),
         longest_ongoing=longest[1] == values.size,
         current_drawdown=current,
+        pain_index=pain,
+        ulcer_index=ulcer,
+        conditional_drawdown=conditional,
     )
 
 

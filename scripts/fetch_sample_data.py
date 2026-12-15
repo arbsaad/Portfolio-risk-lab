@@ -38,7 +38,7 @@ def _text(name: str, folder: Path | None) -> str:
     if folder is not None:
         raw = (folder / name).read_bytes()
     else:
-        with urllib.request.urlopen(BASE + name, timeout=60) as response:  # noqa: S310 - fixed host
+        with urllib.request.urlopen(BASE + name, timeout=60) as response:
             raw = response.read()
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         return archive.read(archive.namelist()[0]).decode("latin-1")
@@ -79,7 +79,8 @@ def main() -> None:
     parser.add_argument("--from", dest="folder", type=Path, help="folder with the two zip files")
     levels = build(parser.parse_args().folder)
     levels.to_csv(OUT, float_format="%.4f", lineterminator="\n", index_label="date")
-    print(f"wrote {OUT} ({len(levels)} rows, {levels.index[0]:%Y-%m-%d} to {levels.index[-1]:%Y-%m-%d})")
+    first, last = levels.index[0], levels.index[-1]
+    print(f"wrote {OUT} ({len(levels)} rows, {first:%Y-%m-%d} to {last:%Y-%m-%d})")
 
 
 if __name__ == "__main__":

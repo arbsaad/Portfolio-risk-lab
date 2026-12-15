@@ -204,9 +204,7 @@ def test_percentages_that_do_not_add_up_are_refused_at_confirmation(fake: Fake) 
 
 
 def test_imported_weights_do_not_survive_a_different_prices_file(fake: Fake) -> None:
-    fake.reply["body"] = _answer(
-        [{"ticker": "US_TECH", "market_value": 1, "weight_percent": None}]
-    )
+    fake.reply["body"] = _answer([{"ticker": "US_TECH", "market_value": 1, "weight_percent": None}])
     app = _click(_read_screenshot(_upload_app()), "Use as weights")
     assert any("imported from a screenshot" in block.value for block in app.markdown)
 

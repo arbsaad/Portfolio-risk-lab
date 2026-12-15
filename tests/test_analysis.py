@@ -138,7 +138,9 @@ def test_bundled_sample_passes_the_public_loader_and_matches_the_example_weights
 def test_sample_analysis_snapshot() -> None:
     """Pins the numbers quoted in the README, from the bundled real US data (2000 to 2026)."""
     result = analyse(
-        load_prices(SAMPLE_FILE), load_weights(EXAMPLES / "sample_weights.csv"), benchmark="US_MARKET"
+        load_prices(SAMPLE_FILE),
+        load_weights(EXAMPLES / "sample_weights.csv"),
+        benchmark="US_MARKET",
     )
     performance = result.performance
     assert result.observations == 6748
@@ -152,3 +154,13 @@ def test_sample_analysis_snapshot() -> None:
     assert result.var[0].historical_var == pytest.approx(0.0179, abs=5e-5)
     assert result.benchmark is not None
     assert result.benchmark.beta == pytest.approx(0.951, abs=5e-4)
+
+
+def test_drawdown_ratios_divide_the_excess_return_by_each_measure() -> None:
+    prices = sample_prices().drop(columns="US_MARKET")
+    result = analyse(prices, sample_weights(), AnalysisConfig(risk_free_annual=0.02))
+    p = result.performance
+    excess = p.cagr - 0.02
+    assert p.calmar_ratio == pytest.approx(excess / -p.drawdown.max_drawdown)
+    assert p.pain_ratio == pytest.approx(excess / p.drawdown.pain_index)
+    assert p.martin_ratio == pytest.approx(excess / p.drawdown.ulcer_index)

@@ -29,7 +29,6 @@ from portfolio_risk.report.pdf_parts import (
     multi_line_chart,
     series_colours,
 )
-from portfolio_risk.returns import REBALANCING_NOTES
 from portfolio_risk.tearsheet import calendar_years, monthly_table, tearsheet_table
 from portfolio_risk.ui import (
     compare_tables,
@@ -151,7 +150,9 @@ def risk(c: Context) -> Story:
                 ),
                 Paragraph(
                     "Shown as positive losses. Historical figures use the observed returns; "
-                    "parametric figures assume a normal distribution and understate fat tails.",
+                    "parametric figures assume a normal distribution and understate fat tails; "
+                    "EVT figures fit a generalized Pareto tail to the worst 10% of losses "
+                    "(n/a below 90% confidence or with fewer than 30 such losses).",
                     c.styles["small"],
                 ),
             ]
@@ -344,7 +345,7 @@ def assumptions(c: Context) -> Story:
         if c.meta.risk_free_source
         else " (source not recorded)."
     )
-    rebalancing = f"Rebalancing: weights are {REBALANCING_NOTES[c.result.config.rebalancing]}."
+    rebalancing = f"Rebalancing: {formatting.rebalancing_note(c.result)}."
     story: Story = [*c.head("Assumptions")]
     for text in (*ASSUMPTIONS, rebalancing, rf):
         story.append(Paragraph("&bull; " + escape(text), c.styles["body"]))

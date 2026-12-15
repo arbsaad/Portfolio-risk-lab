@@ -113,6 +113,8 @@ def test_var_table(sample_result: AnalysisResult) -> None:
         "Historical CVaR",
         "Parametric VaR",
         "Parametric CVaR",
+        "EVT VaR",
+        "EVT CVaR",
     ]
 
 

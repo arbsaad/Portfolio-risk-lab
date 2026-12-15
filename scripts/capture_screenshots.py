@@ -76,7 +76,12 @@ def scene_compare(page: Page, out: Path) -> None:
     tab(page, "Compare")
     page.wait_for_selector("text=Saved portfolios", timeout=30_000)
     sample = {
-        "Equity heavy": {"US_TECH": 0.4, "US_CONSUMER": 0.3, "US_MANUFACTURING": 0.2, "US_HEALTH": 0.1},
+        "Equity heavy": {
+            "US_TECH": 0.4,
+            "US_CONSUMER": 0.3,
+            "US_MANUFACTURING": 0.2,
+            "US_HEALTH": 0.1,
+        },
         "Defensive": {"US_HEALTH": 0.5, "US_OTHER": 0.3, "US_TECH": 0.2},
     }
     with tempfile.TemporaryDirectory() as tmp:
