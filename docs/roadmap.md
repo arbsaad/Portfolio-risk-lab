@@ -52,7 +52,10 @@ Kuwait, Bahrain, Oman).
 ## Next
 
 - [x] PDF and Excel report, theme customiser (done).
-- [ ] Buy-and-hold with real transactions: time-weighted and money-weighted returns.
+- [x] Rebalancing choice: every period, monthly, quarterly, annually or buy-and-hold.
+- [x] Suggested weights (minimum risk, equal risk) in the Compare tab.
+- [x] Stress tests: holding and market shocks, worst days, weeks and months.
+- [ ] Real transactions: time-weighted and money-weighted returns.
 - [ ] Live verification on the owner's machine (see `docs/verification.md`).
 - [ ] Factor regression; regimes.
 - [x] Windows CI job (added; not yet run on GitHub). [ ] Verification on real Windows hardware.

@@ -26,8 +26,8 @@ Install with `python -m pip install -e ".[app]"` and run `portfolio-risk-lab` (o
    unofficial, so check every ticker, its currency and its dates before relying on the result.
 3. **Weights.** Open the *Weights* section to edit them. They must sum to 1, or tick *Rescale
    weights that do not sum to 1*.
-4. **Results.** Headline figures sit above tabs: Performance, Risk, Correlation, Benchmark (only
-   when a benchmark is chosen), Tearsheet, Compare, Monte Carlo, Alpha Decay and Assumptions.
+4. **Results.** Headline figures sit above tabs: Performance, Risk, Stress, Correlation,
+   Benchmark (only when a benchmark is chosen), Tearsheet, Compare, Monte Carlo, Alpha Decay and Assumptions.
    Tabs draw only when opened, so the page stays light. Problems with your files appear as a
    red message that names the line, column or date at fault. The analysis tabs are described
    under [The analysis tabs](#the-analysis-tabs).
@@ -46,13 +46,22 @@ Uploaded files stay in memory for the session and are not saved.
 
 ### The analysis tabs
 
+- **Rebalancing** (in Settings, not a tab) sets how often holdings are reset to the target
+  weights: every period (constant weights), monthly, quarterly, annually or never
+  (buy-and-hold). Every figure, the comparison and the reports use it.
+- **Stress.** Enter a fall (20% by default) and a portfolio value. One table shows what the fall
+  of each single holding would cost; with a benchmark, another estimates a market-wide fall
+  holding by holding from each one's beta. Below are the worst days, calendar weeks and months
+  in your data. These show exposure, not how likely a fall is.
 - **Tearsheet.** The portfolio, the benchmark and up to four holdings you choose, side by side:
   20 statistics (and 5 benchmark-relative ones), a monthly return grid, calendar-year returns,
   rolling volatility, Sharpe and beta over a window you pick, and the five deepest drawdowns.
 - **Compare.** Save the current weights under a name, then compare up to five saved portfolios
   on exactly the same dates. Saved sets can be downloaded and loaded as JSON (they live in the
   session otherwise). Shows statistics, holdings, concentration and the correlation of the
-  portfolios' returns.
+  portfolios' returns. *Compare with suggested weights* adds Minimum risk (the lowest-volatility
+  long-only mix) and Equal risk (each holding adds the same share of risk), both estimated from
+  the same data.
 - **Monte Carlo.** Choose one or more return models (Gaussian, Student-t, historical bootstrap,
   block bootstrap), horizon, number of simulations, frequency, rebalancing, expected-return
   treatment (historical average or zero), transaction cost, the drawdown to flag, the target
@@ -70,13 +79,17 @@ Uploaded files stay in memory for the session and are not saved.
 
 Open *Export report (PDF or Excel)*.
 
-1. **Contents and file name.** Choose the sections. Summary, performance, risk, correlation,
-   benchmark (if chosen), classic tearsheet, alpha decay and assumptions are always available.
+1. **Contents and file name.** Choose the sections. Summary, performance, risk, stress tests,
+   correlation, benchmark (if chosen), classic tearsheet, alpha decay and assumptions are always
+   available.
    The comparison and Monte Carlo sections are listed as unavailable, with the reason, until
    you have run them in their tabs; a result is used only while the data and weights are
    unchanged. Type a file name without an extension (the PDF gets `.pdf`, the workbook `.xlsx`);
    characters that Windows, macOS or Linux do not allow are removed and the field says what it
-   saved. Empty means `portfolio-report-YYYYMMDD`.
+   saved. Empty means `portfolio-report-YYYYMMDD`. *Report title* replaces the default title,
+   and *Prepared for* adds a line under it (both optional). The Stress tests section uses the
+   fall and portfolio value set in the Stress tab; until you open that tab it shows a 20% fall in
+   percent only.
 2. **Look.** Pick a preset (Classic, Colour-blind safe, Black and white print, Editorial) or
    change paper tone, font, line width, line styles, accent and the first six line colours, and
    override colour, width or style for a named series. *Save this style (JSON)* writes it to a
@@ -179,6 +192,7 @@ print(result.warnings)
 | `mar_annual` | 0.0 | Minimum acceptable annual return for Sortino. |
 | `confidence_levels` | (0.95, 0.99) | VaR and CVaR levels. |
 | `min_observations` | 60 | Fewest returns accepted. |
+| `rebalancing` | `"every period"` | How often weights are reset: `every period`, `monthly`, `quarterly`, `annually` or `never`. |
 
 `analyse(..., normalise_weights=True)` rescales weights that do not sum to 1 and records a
 warning, instead of rejecting them.

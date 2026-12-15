@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from portfolio_risk.errors import ConfigurationError
-from portfolio_risk.returns import to_period_rate
+from portfolio_risk.returns import REBALANCING, to_period_rate
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +17,7 @@ class AnalysisConfig:
     ``risk_free_annual`` and ``mar_annual`` are effective annual rates and are converted to
     per-period rates geometrically.
     ``min_observations`` is the minimum number of *returns* an analysis will accept.
+    ``rebalancing`` is how often weights are reset to target (see ``returns.REBALANCING``).
     """
 
     periods_per_year: int = 252
@@ -24,6 +25,7 @@ class AnalysisConfig:
     mar_annual: float = 0.0
     confidence_levels: tuple[float, ...] = (0.95, 0.99)
     min_observations: int = 60
+    rebalancing: str = "every period"
 
     def __post_init__(self) -> None:
         if self.periods_per_year < 1:
@@ -36,6 +38,8 @@ class AnalysisConfig:
             raise ConfigurationError("Confidence levels must lie strictly between 0.5 and 1.")
         if self.min_observations < 2:
             raise ConfigurationError("min_observations must be at least 2.")
+        if self.rebalancing not in REBALANCING:
+            raise ConfigurationError(f"rebalancing must be one of {list(REBALANCING)}.")
 
     @property
     def risk_free_per_period(self) -> float:

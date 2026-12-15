@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from portfolio_risk.comparison import compare
@@ -85,6 +86,19 @@ def test_saving_needs_a_name_and_then_stores_the_current_weights() -> None:
     assert app.session_state["saved_portfolios"] == {"Growth tilt": {"A": 0.6, "B": 0.4}}
     assert any("Saved 'Growth tilt'" in s.value for s in app.success)
     assert app.text_input(key="compare_name").value == ""
+
+
+def test_suggested_weights_are_added_and_compared() -> None:
+    app = click(fresh(), "compare_suggest")
+    assert not app.exception
+    saved = app.session_state["saved_portfolios"]
+    assert set(saved) == {"Minimum risk", "Equal risk"}
+    for weights in saved.values():
+        assert sum(weights.values()) == pytest.approx(1.0)
+    assert len(saved["Equal risk"]) == 3  # equal risk holds every asset
+    html = "".join(m.value for m in app.markdown)
+    assert "<th>Minimum risk</th>" in html
+    assert "<th>Equal risk</th>" in html
 
 
 def test_the_reserved_name_is_refused() -> None:

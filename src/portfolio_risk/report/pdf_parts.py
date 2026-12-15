@@ -235,6 +235,7 @@ def frame_rows(frame: pd.DataFrame) -> list[list[str]]:
 
 def metric_cards(result: AnalysisResult, accent: Color) -> Table:
     metrics = formatting.headline_metrics(result)
+    bench = formatting.benchmark_headline(result)
     label_style = ParagraphStyle(
         "l", fontName=look().font, fontSize=7.5, textColor=look().muted, leading=10
     )
@@ -243,9 +244,10 @@ def metric_cards(result: AnalysisResult, accent: Color) -> Table:
     )
     cells = [
         [Paragraph(escape(label), label_style), Paragraph(escape(value), value_style)]
-        for label, value in metrics
+        + ([Paragraph(escape(f"Benchmark {bench[i]}"), label_style)] if bench else [])
+        for i, (label, value) in enumerate(metrics)
     ]
-    row = [Table([[a], [b]], colWidths=[CONTENT_W / 3 - 4]) for a, b in cells]
+    row = [Table([[part] for part in parts], colWidths=[CONTENT_W / 3 - 4]) for parts in cells]
     grid = Table([row[:3], row[3:]], colWidths=[CONTENT_W / 3] * 3)
     grid.setStyle(
         TableStyle(

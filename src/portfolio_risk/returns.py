@@ -4,8 +4,8 @@ Conventions
 -----------
 * Returns are simple (arithmetic) period returns expressed as decimals: 0.01 is one percent.
 * A return series with ``n`` observations is derived from ``n + 1`` prices.
-* Portfolio returns assume constant weights, that is, rebalancing to the target weights
-  every period. Buy-and-hold drift is not modelled.
+* Portfolio returns start from the target weights. Between rebalancing dates each holding
+  drifts with its own return; ``rebalancing`` sets how often weights are reset to target.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from portfolio_risk._checks import finite_values
-from portfolio_risk.errors import DataValidationError
+from portfolio_risk.errors import ConfigurationError, DataValidationError
 
 
 def to_period_rate(annual_rate: float, periods_per_year: int) -> float:
@@ -33,16 +33,49 @@ def simple_returns(prices: pd.DataFrame) -> pd.DataFrame:
     return (prices / prices.shift(1) - 1.0).iloc[1:]
 
 
-def portfolio_returns(asset_returns: pd.DataFrame, weights: pd.Series) -> pd.Series:
-    """Weighted sum of asset returns, ``r_p = w' r``, for constant weights.
+#: How often weights are reset to target. Calendar rules reset at the last observation of each
+#: month, quarter or year; "never" is buy-and-hold.
+REBALANCING = ("every period", "monthly", "quarterly", "annually", "never")
+_CALENDAR = {"monthly": "M", "quarterly": "Q", "annually": "Y"}
+REBALANCING_NOTES = {
+    "every period": "reset to target weights every period (constant weights)",
+    "monthly": "reset to target weights at each month end; holdings drift in between",
+    "quarterly": "reset to target weights at each quarter end; holdings drift in between",
+    "annually": "reset to target weights at each year end; holdings drift in between",
+    "never": "never reset (buy-and-hold); holdings drift from the starting weights",
+}
 
-    Only the columns named in ``weights`` are used, in the order of ``weights.index``.
+
+def portfolio_returns(
+    asset_returns: pd.DataFrame, weights: pd.Series, rebalancing: str = "every period"
+) -> pd.Series:
+    """Portfolio returns from asset returns, starting each block at the target weights.
+
+    ``every period`` is the weighted sum ``r_p = w' r``. Otherwise the returns are split into
+    blocks (calendar months, quarters, years, or one block for ``never``); within a block each
+    holding grows with its own returns, so ``r_t = V_t / V_(t-1) - 1`` where
+    ``V_t = sum_i w_i prod(1 + r_i)`` over the block so far. Only the columns named in
+    ``weights`` are used, in the order of ``weights.index``.
     """
+    if rebalancing not in REBALANCING:
+        raise ConfigurationError(f"rebalancing must be one of {list(REBALANCING)}.")
     missing = [name for name in weights.index if name not in asset_returns.columns]
     if missing:
         raise DataValidationError(f"No return series for weighted assets: {missing}.")
-    matrix = asset_returns.loc[:, list(weights.index)].to_numpy(dtype=np.float64)
-    combined = matrix @ weights.to_numpy(dtype=np.float64)
+    frame = asset_returns.loc[:, list(weights.index)]
+    w = weights.to_numpy(dtype=np.float64)
+    if rebalancing == "every period":
+        combined = frame.to_numpy(dtype=np.float64) @ w
+    else:
+        if rebalancing == "never":
+            blocks = np.zeros(len(frame), dtype=np.int64)
+        else:
+            dates = pd.DatetimeIndex(frame.index)
+            blocks = dates.to_period(_CALENDAR[rebalancing]).asi8
+        grouped = (1.0 + frame).groupby(blocks, sort=False)
+        value = grouped.cumprod().to_numpy(dtype=np.float64) @ w
+        previous = pd.Series(value).groupby(blocks, sort=False).shift(1, fill_value=float(w.sum()))
+        combined = value / previous.to_numpy(dtype=np.float64) - 1.0
     return pd.Series(combined, index=asset_returns.index, name="portfolio")
 
 

@@ -126,6 +126,15 @@ def test_export_buttons_are_offered_with_results() -> None:
     assert {"Download PDF report", "Download Excel"} <= labels
 
 
+def test_report_title_and_reader_can_be_set() -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app.text_input(key="report_title").set_value("Family portfolio review")
+    app.text_input(key="report_prepared_for").set_value("A. Client").run()
+    assert not app.exception
+    assert app.text_input(key="report_title").value == "Family portfolio review"
+    assert app.text_input(key="report_prepared_for").value == "A. Client"
+
+
 def test_colour_blind_lines_use_the_okabe_ito_set_and_every_colour_contrasts() -> None:
     palette = appearance.resolve("Midnight", None, "Comfortable", "Colour-blind safe").palette
     colours = charts.series_colours(palette, 6)

@@ -51,6 +51,7 @@ def main() -> None:
             for key in ("gaussian", "student_t")
         ],
         benchmark="SYN_BENCH",
+        stress_value=100_000.0,
     )
     meta = ReportMeta(
         source_note="Synthetic sample data (examples/sample_prices_synthetic.csv)",

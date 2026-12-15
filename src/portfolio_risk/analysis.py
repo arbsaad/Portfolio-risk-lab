@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from portfolio_risk import drawdown, exposure, returns, risk, var
+from portfolio_risk import drawdown, exposure, returns, risk, stress, var
 from portfolio_risk.benchmark import BenchmarkStats, benchmark_statistics
 from portfolio_risk.config import AnalysisConfig
 from portfolio_risk.drawdown import DrawdownSummary
@@ -59,6 +59,7 @@ class AnalysisResult:
     risk_contribution: pd.Series
     benchmark: BenchmarkStats | None
     warnings: tuple[str, ...]
+    benchmark_returns: pd.Series | None = None  # on the same dates as portfolio_returns
 
 
 def analyse(
@@ -69,7 +70,7 @@ def analyse(
     *,
     normalise_weights: bool = False,
 ) -> AnalysisResult:
-    """Analyse a constant-weight portfolio.
+    """Analyse a long-only portfolio rebalanced to its target weights as ``config`` says.
 
     ``prices`` holds one column per weighted asset, plus the ``benchmark`` column if given.
     Weights must be long-only and sum to one unless ``normalise_weights`` is true.
@@ -88,7 +89,7 @@ def analyse(
     ppy = config.periods_per_year
     period_returns = returns.simple_returns(levels)
     asset_returns = period_returns[list(weights.index)]
-    portfolio = returns.portfolio_returns(asset_returns, weights)
+    portfolio = returns.portfolio_returns(asset_returns, weights, config.rebalancing)
 
     start = pd.Timestamp(levels.index[0])
     wealth = returns.wealth_index(portfolio, start=start)
@@ -132,11 +133,13 @@ def analyse(
         index=weights.index,
     )
 
-    benchmark_stats = (
-        benchmark_statistics(portfolio, period_returns[benchmark], config.risk_free_per_period, ppy)
-        if benchmark is not None
-        else None
-    )
+    benchmark_returns = period_returns[benchmark] if benchmark is not None else None
+    benchmark_stats = None
+    if benchmark_returns is not None:
+        benchmark_stats = benchmark_statistics(
+            portfolio, benchmark_returns, config.risk_free_per_period, ppy
+        )
+        asset_table["beta"] = stress.asset_betas(asset_returns, benchmark_returns)
 
     return AnalysisResult(
         config=config,
@@ -156,4 +159,5 @@ def analyse(
         risk_contribution=contributions,
         benchmark=benchmark_stats,
         warnings=tuple(notes),
+        benchmark_returns=benchmark_returns,
     )

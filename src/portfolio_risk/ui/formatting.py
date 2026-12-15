@@ -10,8 +10,27 @@ from typing import cast
 import pandas as pd
 
 from portfolio_risk.analysis import AnalysisResult
+from portfolio_risk.drawdown import summarise_drawdowns
+from portfolio_risk.returns import annualised_return, total_return, wealth_index
+from portfolio_risk.risk import annualised_volatility, sharpe_ratio, sortino_ratio
 
 NOT_AVAILABLE = "n/a"
+
+
+REBALANCING_LABELS = {
+    "every period": "Every period (constant weights)",
+    "monthly": "Monthly",
+    "quarterly": "Quarterly",
+    "annually": "Annually",
+    "never": "Never (buy-and-hold)",
+}
+REBALANCING_SHORT = {
+    "every period": "constant weights",
+    "monthly": "rebalanced monthly",
+    "quarterly": "rebalanced quarterly",
+    "annually": "rebalanced annually",
+    "never": "buy-and-hold",
+}
 
 
 def html_table(frame: pd.DataFrame) -> str:
@@ -60,6 +79,39 @@ def headline_metrics(result: AnalysisResult) -> list[tuple[str, str]]:
         ("Sharpe", ratio(performance.sharpe_ratio)),
         ("Sortino", ratio(performance.sortino_ratio)),
         ("Max drawdown", percent(performance.drawdown.max_drawdown)),
+    ]
+
+
+def holdings_frame(result: AnalysisResult) -> pd.DataFrame:
+    """Held assets, largest weight first: weight, annual return and share of risk."""
+    table = result.asset_table[result.asset_table["weight"] > 0].sort_values(
+        "weight", ascending=False
+    )
+    return pd.DataFrame(
+        {
+            "Holding": [str(name) for name in table.index],
+            "Weight": [percent(v, 1) for v in table["weight"]],
+            "Return (ann.)": [percent(v) for v in table["annualised_return"]],
+            "Share of risk": [percent(v, 1) for v in table["risk_contribution"]],
+        }
+    )
+
+
+def benchmark_headline(result: AnalysisResult) -> list[str] | None:
+    """The headline figures for the benchmark, in the order of ``headline_metrics``."""
+    bench = result.benchmark_returns
+    if bench is None:
+        return None
+    config = result.config
+    ppy = config.periods_per_year
+    wealth = wealth_index(bench, start=result.start)
+    return [
+        percent(total_return(bench)),
+        percent(annualised_return(bench, ppy)),
+        percent(annualised_volatility(bench, ppy)),
+        ratio(sharpe_ratio(bench, config.risk_free_per_period, ppy)),
+        ratio(sortino_ratio(bench, config.mar_per_period, ppy)),
+        percent(summarise_drawdowns(wealth).max_drawdown),
     ]
 
 

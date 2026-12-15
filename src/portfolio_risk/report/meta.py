@@ -19,6 +19,7 @@ class ReportMeta:
     """
 
     title: str = "Portfolio performance and risk report"
+    prepared_for: str = ""  # optional reader, printed under the title
     source_note: str = "Data source not recorded"
     risk_free_source: str = ""
     accent: str = "#1F8F82"
@@ -43,8 +44,7 @@ DISCLAIMER = (
 
 ASSUMPTIONS = (
     "Returns are simple period returns, P(t) / P(t-1) - 1.",
-    "Weights are constant, long-only and rebalanced to target every period; buy-and-hold "
-    "drift is not modelled.",
+    "Weights are long-only; the rebalancing rule is stated below.",
     "Volatility and ratios are annualised with the square root of periods per year, which "
     "assumes returns are serially uncorrelated.",
     "VaR and CVaR are one-period losses shown as positive numbers; parametric figures assume "

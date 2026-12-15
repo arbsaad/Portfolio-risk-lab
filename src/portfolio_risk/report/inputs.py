@@ -25,6 +25,7 @@ SECTIONS: tuple[Section, ...] = (
     Section("summary", "Summary and headline figures", ""),
     Section("performance", "Performance and drawdowns", ""),
     Section("risk", "Risk, Value at Risk and assets", ""),
+    Section("stress", "Stress tests", ""),
     Section("correlation", "Correlation of asset returns", ""),
     Section("benchmark", "Benchmark comparison", "a benchmark selected in the sidebar"),
     Section(
@@ -49,6 +50,8 @@ class ReportInputs:
     simulation: Sequence[SimulationResult] | None = None
     decay_windows: tuple[int, ...] = DEFAULT_WINDOWS
     benchmark: str | None = None  # the benchmark's column name, when there is one
+    stress_shock: float = -0.20  # the fall tested in the stress section, as a negative fraction
+    stress_value: float | None = None  # portfolio value for amounts; None prints percentages only
 
 
 def unavailable(result: AnalysisResult, inputs: ReportInputs | None = None) -> dict[str, str]:

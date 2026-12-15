@@ -17,6 +17,9 @@ from portfolio_risk.comparison import (
     weight_sets_from_json,
     weight_sets_to_json,
 )
+from portfolio_risk.exposure import covariance_matrix
+from portfolio_risk.returns import simple_returns
+from portfolio_risk.suggest import minimum_variance_weights, risk_parity_weights
 from portfolio_risk.tearsheet import calendar_years
 from portfolio_risk.ui import charts, formatting, report_state, tearsheet_tables, theme
 from portfolio_risk.ui.compare_tables import (
@@ -56,6 +59,30 @@ def _save_current(weights: pd.Series) -> None:
         st.session_state["compare_name"] = ""
 
 
+SUGGESTED = {"Minimum risk": minimum_variance_weights, "Equal risk": risk_parity_weights}
+
+
+def _add_suggested(prices: pd.DataFrame, assets: list[str]) -> None:
+    """Save the minimum-risk and equal-risk weights for these assets and compare them."""
+    store = _saved()
+    if len(store) + len([n for n in SUGGESTED if n not in store]) > MAX_SAVED:
+        st.session_state["compare_message"] = ("error", f"At most {MAX_SAVED} saved portfolios.")
+        return
+    try:
+        sigma = covariance_matrix(simple_returns(prices[assets].dropna()))
+        for name, solve in SUGGESTED.items():
+            store[name] = {str(k): float(v) for k, v in solve(sigma).items() if v > 0}
+    except PortfolioRiskError as error:
+        st.session_state["compare_message"] = ("error", str(error))
+        return
+    st.session_state[CHOSEN] = [CURRENT, *SUGGESTED]
+    st.session_state["compare_message"] = (
+        "ok",
+        "Added Minimum risk (lowest volatility) and Equal risk (each holding adds the same "
+        "share of risk), both estimated from this data.",
+    )
+
+
 def _remove(name: str) -> None:
     _saved().pop(name, None)
     chosen = st.session_state.get(CHOSEN, [])
@@ -77,8 +104,19 @@ def _load(upload: UploadedFile) -> None:
     st.success(f"Loaded {len(sets)} portfolio{'s' if len(sets) != 1 else ''}.")
 
 
-def _controls(current: pd.Series) -> list[str]:
+def _controls(current: pd.Series, prices: pd.DataFrame) -> list[str]:
     store = _saved()
+    if len(current) > 1:
+        st.button(
+            "Compare with suggested weights",
+            on_click=_add_suggested,
+            args=(prices, [str(a) for a in current.index]),
+            help="Adds two portfolios built from the same assets: Minimum risk and Equal risk.",
+            key="compare_suggest",
+        )
+    message = st.session_state.pop("compare_message", None)
+    if message:
+        (st.success if message[0] == "ok" else st.error)(message[1])
     with st.expander("Saved portfolios", expanded=not store):
         left, right = st.columns([3, 1])
         left.text_input(
@@ -89,9 +127,6 @@ def _controls(current: pd.Series) -> list[str]:
         )
         right.markdown("<div style='height:1.9rem'></div>", unsafe_allow_html=True)
         right.button("Save", on_click=_save_current, args=(current,), key="compare_save")
-        message = st.session_state.pop("compare_message", None)
-        if message:
-            (st.success if message[0] == "ok" else st.error)(message[1])
         if store:
             pick = st.selectbox("Saved portfolio", list(store), key="compare_remove_pick")
             st.button("Remove", on_click=_remove, args=(pick,), key="compare_remove")
@@ -126,7 +161,7 @@ def render(
         "Save weight sets under a name, then compare them on exactly the same dates. "
         "Differences come from the weights, not from the sample."
     )
-    chosen = _controls(result.weights)
+    chosen = _controls(result.weights, prices)
     report_state.forget(report_state.COMPARISON)  # set again below once a comparison succeeds
     if len(chosen) < 2:
         st.info(
@@ -160,7 +195,8 @@ def render(
 def _show(comparison: Comparison, palette: theme.Palette) -> None:
     st.caption(
         f"{formatting.day(comparison.start)} to {formatting.day(comparison.end)}  |  "
-        f"{comparison.observations} observations  |  constant weights"
+        f"{comparison.observations} observations  |  "
+        f"{formatting.REBALANCING_SHORT[comparison.rebalancing]}"
     )
     st.subheader("Key statistics")
     st.markdown(
@@ -193,6 +229,6 @@ def _show(comparison: Comparison, palette: theme.Palette) -> None:
     )
     st.caption(
         "Every portfolio is evaluated over the dates on which all the holdings in the "
-        "comparison have prices. Weights are held constant (rebalanced every period). "
+        "comparison have prices, with the rebalancing rule chosen in the sidebar. "
         "Past statistics describe history; they are not forecasts."
     )

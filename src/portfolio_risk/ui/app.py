@@ -33,6 +33,7 @@ from portfolio_risk.decay import DEFAULT_WINDOWS, parse_windows
 from portfolio_risk.io.validation import infer_periods_per_year
 from portfolio_risk.report import filename
 from portfolio_risk.report.inputs import KEYS, SECTIONS, ReportInputs, unavailable
+from portfolio_risk.returns import REBALANCING, REBALANCING_NOTES
 from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights
 from portfolio_risk.ui import (
     appearance,
@@ -44,6 +45,7 @@ from portfolio_risk.ui import (
     report_state,
     report_style_panel,
     simulation_view,
+    stress_view,
     styles,
     tearsheet_view,
     theme,
@@ -240,12 +242,20 @@ def _sidebar_settings(
     benchmark = st.selectbox(
         "Benchmark", choices, index=default, help="A price column to compare against."
     )
+    rebalancing = st.selectbox(
+        "Rebalancing",
+        REBALANCING,
+        format_func=formatting.REBALANCING_LABELS.__getitem__,
+        help="How often holdings are reset to the target weights. In between, they drift with "
+        "their own returns.",
+    )
     normalise = st.checkbox("Rescale weights that do not sum to 1", value=False)
     config = AnalysisConfig(
         periods_per_year=periods if periods is not None else 252,
         risk_free_annual=risk_free / 100.0,
         mar_annual=mar / 100.0,
         confidence_levels=tuple(level / 100.0 for level in levels) or (0.95,),
+        rebalancing=rebalancing or REBALANCING[0],
     )
     return config, None if benchmark in (None, NO_BENCHMARK) else benchmark, normalise
 
@@ -393,6 +403,8 @@ def _offer(label: str, build: Callable[[], bytes], name: str, mime: str, key: st
 
 
 EXPORT_NAME = "export_name"
+REPORT_TITLE = "report_title"
+PREPARED_FOR = "report_prepared_for"
 
 
 def _report_inputs(
@@ -411,6 +423,8 @@ def _report_inputs(
         simulation=report_state.recall(report_state.SIMULATION, sig),
         decay_windows=windows,
         benchmark=benchmark,
+        stress_shock=stress_view.chosen_shock(),
+        stress_value=stress_view.chosen_value(),
     )
 
 
@@ -429,6 +443,8 @@ def _render_exports(
         st.caption('PDF and Excel export need the report extra: pip install -e ".[app]"')
         return
     meta = ReportMeta(
+        title=str(st.session_state.get(REPORT_TITLE, "")).strip() or ReportMeta.title,
+        prepared_for=str(st.session_state.get(PREPARED_FOR, "")).strip(),
         source_note=source,
         risk_free_source=str(st.session_state.get(RF_SOURCE, "")).strip(),
         accent=theme.on_paper(palette.accent),
@@ -449,6 +465,15 @@ def _render_exports(
             )
             for key, reason in missing.items():
                 st.caption(f"Not available: {labels[key]}. {reason}")
+            st.text_input(
+                "Report title", key=REPORT_TITLE, placeholder=ReportMeta.title, max_chars=80
+            )
+            st.text_input(
+                "Prepared for (optional)",
+                key=PREPARED_FOR,
+                placeholder="for example a client or committee name",
+                max_chars=80,
+            )
             default = f"portfolio-report-{pd.Timestamp(result.end).strftime('%Y%m%d')}"
             typed = st.text_input(
                 "File name",
@@ -524,8 +549,7 @@ def _render_assumptions(result: AnalysisResult) -> None:
         f"""
 - **Returns:** simple period returns, `P_t / P_(t-1) - 1`, from {result.observations}
   observations between {formatting.day(result.start)} and {formatting.day(result.end)}.
-- **Weights:** constant, long-only, rebalanced to target every period. Buy-and-hold drift is
-  not modelled.
+- **Weights:** long-only, {REBALANCING_NOTES[config.rebalancing]}.
 - **Annualisation:** {config.periods_per_year} periods per year. Volatility and ratios scale
   by the square root of this, which assumes returns are serially uncorrelated.
 - **Risk-free rate:** {config.risk_free_annual:.2%} annual{rf_note}.
@@ -560,7 +584,8 @@ def _render_results(
         st.warning(note)
     st.caption(
         f"{formatting.day(result.start)} to {formatting.day(result.end)}  |  "
-        f"{result.observations} observations  |  constant weights"
+        f"{result.observations} observations  |  "
+        f"{formatting.REBALANCING_SHORT[result.config.rebalancing]}"
     )
     _render_headline(result)
     exports = st.container()  # filled after the tabs, which feed it
@@ -570,6 +595,7 @@ def _render_results(
     sections: dict[str, Callable[[], None]] = {
         "Performance": lambda: _render_performance(result, palette),
         "Risk": lambda: _render_risk(result, palette),
+        "Stress": lambda: stress_view.render(result, benchmark),
         "Correlation": lambda: _render_correlation(result, palette),
     }
     if benchmark_table is not None:
@@ -596,7 +622,7 @@ def main() -> None:
     look = appearance.current()
     st.markdown(styles.stylesheet(look.palette, look.base_px), unsafe_allow_html=True)
     st.title("Portfolio Risk Lab")
-    st.caption(f"Performance and risk analytics for a constant-weight portfolio  |  v{__version__}")
+    st.caption(f"Performance and risk analytics for a multi-asset portfolio  |  v{__version__}")
 
     with st.sidebar:
         mode, prices_raw, weights_raw, sort_dates = _sidebar_data_source()

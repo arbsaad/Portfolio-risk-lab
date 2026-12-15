@@ -13,6 +13,7 @@ from pypdf import PdfReader
 from portfolio_risk import AnalysisConfig, AnalysisResult, analyse
 from portfolio_risk.report import ReportMeta, excel_common
 from portfolio_risk.report.excel import build_workbook
+from portfolio_risk.report.inputs import ReportInputs
 from portfolio_risk.report.pdf import build_pdf
 from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights
 from portfolio_risk.ui import formatting
@@ -75,8 +76,8 @@ def test_pdf_escapes_markup_in_free_text(result: AnalysisResult) -> None:
 def test_workbook_sheets_and_values_match_the_result(result: AnalysisResult) -> None:
     book = load_workbook(io.BytesIO(build_workbook(result, META)))
     assert book.sheetnames == [
-        "Summary", "Performance", "Risk", "Correlation", "Benchmark", "Alpha decay", "Inputs",
-        "Series",
+        "Summary", "Performance", "Risk", "Stress", "Correlation", "Benchmark", "Alpha decay",
+        "Inputs", "Series",
     ]  # fmt: skip
     summary = {row[0].value: row[1].value for row in book["Summary"].iter_rows() if row[0].value}
     assert summary["Total return"] == pytest.approx(result.performance.total_return)
@@ -157,3 +158,38 @@ def test_asset_names_that_look_like_formulas_are_stored_as_text() -> None:
     ]
     assert formulas == []
     assert any(cell.value == names[0] for row in book["Inputs"].iter_rows() for cell in row)
+
+
+def test_pdf_page_one_reads_in_plain_words(result: AnalysisResult) -> None:
+    meta = ReportMeta(title="Family portfolio review", prepared_for="A. Client")
+    first = PdfReader(io.BytesIO(build_pdf(result, meta))).pages[0].extract_text()
+    assert "Family portfolio review" in first
+    assert "Prepared for A. Client" in first
+    assert "returned 7.05% a year" in first  # the plain-language summary
+    assert "Benchmark 7.84%" in first  # benchmark annual return beside the headline figure
+    assert "Holdings" in first
+    assert "SYN_EQ_US" in first
+
+
+def test_pdf_stress_section_uses_the_chosen_fall_and_value(result: AnalysisResult) -> None:
+    inputs = ReportInputs(stress_shock=-0.10, stress_value=50_000.0)
+    text = pdf_text(build_pdf(result, META, inputs, ["stress"]))
+    assert "one holding falls by 10%" in text
+    assert "the market falls by 10%" in text
+    assert "-1,500" in text  # 30% in SYN_EQ_US falling 10% on 50,000
+    assert "Worst calendar weeks" in text
+
+
+def test_workbook_summary_and_stress_sheets_hold_numbers(result: AnalysisResult) -> None:
+    inputs = ReportInputs(stress_shock=-0.20, stress_value=100_000.0)
+    book = load_workbook(io.BytesIO(build_workbook(result, META, inputs)))
+    summary = book["Summary"]
+    rows = {r[0].value: [c.value for c in r] for r in summary.iter_rows() if r[0].value}
+    assert rows["Metric"][:3] == ["Metric", "Value", "Benchmark"]
+    assert rows["Annualised return"][2] == pytest.approx(0.0784, abs=5e-5)
+    assert rows["SYN_EQ_US"][1] == pytest.approx(0.30)
+    assert any("returned 7.05% a year" in str(cell.value) for cell in summary["A"])
+    stress = {r[0].value: [c.value for c in r] for r in book["Stress"].iter_rows() if r[0].value}
+    beta = result.benchmark.beta if result.benchmark else math.nan
+    assert stress["Portfolio"][3] == pytest.approx(beta * -0.20)
+    assert stress["Portfolio"][4] == pytest.approx(beta * -0.20 * 100_000)

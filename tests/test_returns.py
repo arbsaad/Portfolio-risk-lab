@@ -9,7 +9,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from portfolio_risk.errors import DataValidationError, InsufficientDataError
+from portfolio_risk.errors import ConfigurationError, DataValidationError, InsufficientDataError
 from portfolio_risk.returns import (
     annualised_return,
     portfolio_returns,
@@ -55,6 +55,53 @@ def test_portfolio_returns_is_weighted_sum_in_weight_order() -> None:
     result = portfolio_returns(asset_returns, weights)
     assert result.tolist() == pytest.approx([0.06, -0.04, 0.06])
     assert result.name == "portfolio"
+
+
+# Two assets, half each. A gains 10% twice, B is flat.
+# Every period: both returns are 0.5 * 10% = 5%.
+# Buy-and-hold: after period 1 the holdings are 0.55 and 0.50 (value 1.05); after period 2
+# they are 0.605 and 0.50 (value 1.105), so period 2 returns 1.105 / 1.05 - 1 = 5.238%.
+DRIFT = pd.DataFrame({"A": [0.10, 0.10], "B": [0.0, 0.0]})
+HALF = pd.Series({"A": 0.5, "B": 0.5})
+
+
+def test_buy_and_hold_lets_weights_drift() -> None:
+    returns = DRIFT.set_axis(pd.to_datetime(["2024-01-02", "2024-01-03"]))
+    assert portfolio_returns(returns, HALF, "every period").tolist() == pytest.approx([0.05, 0.05])
+    assert portfolio_returns(returns, HALF, "never").tolist() == pytest.approx(
+        [0.05, 1.105 / 1.05 - 1.0]
+    )
+
+
+def test_calendar_rebalancing_resets_weights_at_each_boundary() -> None:
+    # The two returns fall in different months, so monthly rebalancing resets in between and
+    # matches constant weights, while annual rebalancing lets the weights drift.
+    returns = DRIFT.set_axis(pd.to_datetime(["2024-01-31", "2024-02-01"]))
+    assert portfolio_returns(returns, HALF, "monthly").tolist() == pytest.approx([0.05, 0.05])
+    assert portfolio_returns(returns, HALF, "quarterly").tolist() == pytest.approx(
+        [0.05, 1.105 / 1.05 - 1.0]
+    )
+    assert portfolio_returns(returns, HALF, "annually").tolist() == pytest.approx(
+        [0.05, 1.105 / 1.05 - 1.0]
+    )
+
+
+def test_buy_and_hold_compounds_to_the_holdings_value() -> None:
+    # Over the whole sample, buy-and-hold must equal the weighted growth of each asset.
+    dates = pd.bdate_range("2024-01-01", periods=60)
+    rng = pd.Series(range(60), dtype=float).to_numpy()
+    returns = pd.DataFrame(
+        {"A": (rng % 7 - 3) / 100, "B": (rng % 5 - 2) / 50, "C": 0.001}, index=dates
+    )
+    w = pd.Series({"A": 0.2, "B": 0.3, "C": 0.5})
+    growth = float(((1 + returns).prod() * w).sum())
+    held = (1 + portfolio_returns(returns, w, "never")).to_numpy().prod()
+    assert float(held) == pytest.approx(growth)
+
+
+def test_unknown_rebalancing_rule_is_rejected() -> None:
+    with pytest.raises(ConfigurationError, match="rebalancing"):
+        portfolio_returns(DRIFT, HALF, "weekly")
 
 
 def test_portfolio_returns_rejects_unknown_asset() -> None:
