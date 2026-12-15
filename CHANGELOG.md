@@ -59,6 +59,9 @@ All notable changes are recorded here. The format follows
 
 ### Fixed in 0.2.0
 
+- The browser check and the screenshot script waited a fixed time after each click, which was
+  too short for 27 years of daily data. They now wait for the result itself, and the README
+  screenshots are re-captured from the real sample.
 - Charts failed on more than 5,000 rows (Altair's default limit), so about 20 years of daily
   data could not be shown.
 - Excel export: asset names beginning with `=` were written as live formulas; they are now

@@ -1,233 +1,90 @@
-# Portfolio Performance & Risk Lab
+# Portfolio Risk Lab
 
 [![CI](https://github.com/exfps/Portfolio-risk-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/exfps/Portfolio-risk-lab/actions/workflows/ci.yml)
 ![Python 3.12 to 3.15](https://img.shields.io/badge/python-3.12%20to%203.15-blue)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 
-A Python library, with a local web interface, for measuring the performance and risk of a
-multi-asset portfolio from price and weight files. It computes returns, volatility,
-risk-adjusted ratios, drawdowns, Value at Risk, concentration, risk contribution and
-benchmark-relative statistics, rejects malformed input with specific messages, and documents
-every formula and assumption.
+Most people who hold a handful of funds or stocks can see a price chart, but not the things that
+actually matter when markets turn: how far the portfolio has fallen before, how long it took to
+come back, which holding carries most of the risk, and what a bad day might cost. Spreadsheets
+can answer those questions, but they get them wrong in quiet ways, like dividing by the wrong
+number in the Sortino ratio or filling gaps in the data without telling you.
 
-**Status: early development (0.2.0 in preparation).** The calculation core, input validation,
-the Streamlit interface with tearsheet, comparison, Monte Carlo and alpha-decay views, PDF and
-Excel reports with selectable sections and a style customiser, and optional price download all
-work. Several parts have only been tested offline; see [Known limitations](#known-limitations),
-[docs/verification.md](docs/verification.md), the self-review in [docs/audit.md](docs/audit.md) and [Roadmap](#roadmap).
+Portfolio Risk Lab is a Python library with a small web app on top. You give it prices and
+weights, and it works out returns, volatility, drawdowns, Value at Risk, concentration, how much
+risk each holding contributes, and how the portfolio compares with a benchmark. Every formula is
+written down in [docs/methodology.md](docs/methodology.md) and checked against a worked example
+in the tests. It is still early (0.2.0 is in preparation), so read the limits near the end
+before you rely on it.
 
-## Quick start
+![The app showing the built-in US sample](screenshots/overview.png)
 
-Requires Python 3.12 or newer. The same steps work on macOS, Linux and Windows.
+## Trying it
+
+You need Python 3.12 or newer. The steps are the same on macOS, Linux and Windows.
 
 ```bash
 git clone https://github.com/exfps/portfolio-risk-lab.git
 cd portfolio-risk-lab
 python -m venv .venv
-source .venv/bin/activate          # Windows (PowerShell): .venv\Scripts\Activate.ps1
+source .venv/bin/activate          # on Windows: .venv\Scripts\Activate.ps1
 python -m pip install -e ".[app,data]"
 portfolio-risk-lab
 ```
 
-A browser tab opens at `http://localhost:8501` showing the built-in sample: 27 years of real US
-industry and market returns. Switch
-the sidebar to **Upload CSV files** to analyse your own prices and weights. If the
-`portfolio-risk-lab` command is not found, `python -m portfolio_risk` does the same thing.
-Stop the app with Ctrl+C in the terminal. The `data` extra adds price download from Yahoo
-Finance; leave it out (`".[app]"`) and the *Search and download* option is hidden.
+A browser tab opens at `http://localhost:8501` with the built-in sample loaded. That sample is
+real market history: daily returns of five US industry portfolios and the whole US market from
+2000 to October 2026, taken from Kenneth French's data library. Switch the sidebar to *Upload CSV
+files* to use your own data, or to *Search and download* to pull prices from Yahoo Finance; that
+list starts with a mix of six real funds (SPY, VEA, VWO, IEF, LQD, GLD) you can change. If the
+`portfolio-risk-lab` command isn't found, `python -m portfolio_risk` does the same thing.
 
-![Overview](screenshots/overview.png)
+## What it does
 
-## Screenshots
+The basics are total and annual return, volatility, the Sharpe and Sortino ratios, and the full
+drawdown picture: the deepest fall, when it started, when it bottomed and when it recovered. On
+top of that it reports the average drawdown, the Ulcer index and the conditional drawdown, along
+with the Calmar, pain and Martin ratios, following Geboers, Depaire and Annaert's 2022 review of
+drawdown measures. Value at Risk and expected shortfall come three ways: straight from history,
+from a normal distribution, and from extreme value theory, which fits the worst tenth of losses
+the way Božović (2020) describes. The last one matters because real losses have fatter tails
+than the normal curve allows.
 
-The screenshots are regenerated with `python scripts/capture_screenshots.py`, which serves the
-bundled US sample through an offline stand-in for the download provider (`scripts/demo_app.py`).
-Most were taken before the sample switched to real data and still show the earlier simulated
-series; the PDF report image is current.
+You can choose how often the portfolio is rebalanced (every day, monthly, quarterly, yearly or
+never) and charge a trading cost on each reset, and every number follows that choice. The
+Compare tab puts up to five portfolios side by side on the same dates and can suggest two of
+its own: the lowest-risk mix and an equal-risk mix. Following Kolm, Tütüncü and Fabozzi (2014),
+those suggestions use a shrunk covariance so they don't chase noise, and you can cap how much
+any one holding gets. There's also a stress test for a sudden fall in one holding or the whole
+market, a classic tearsheet, a Monte Carlo projection, and a rolling check of whether recent
+results are holding up.
+
+Everything can be exported as a PDF report or an Excel workbook. Page 1 opens with a short
+summary in plain words, the benchmark next to each headline figure and a table of holdings, and
+you pick which sections go in. Example files built from the sample are in
+[examples/](examples/sample_report.pdf).
 
 | | |
 |---|---|
-| ![Risk tab](screenshots/risk.png) Risk: drawdown, VaR, contribution to risk | ![Correlation](screenshots/correlation.png) Correlation heatmap |
-| ![Benchmark](screenshots/benchmark.png) Benchmark-relative statistics | ![Assumptions](screenshots/assumptions.png) Assumptions in force |
-| ![Tearsheet](screenshots/tearsheet.png) Classic tearsheet | ![Compare](screenshots/compare.png) Portfolio comparison |
-| ![Monte Carlo](screenshots/monte-carlo.png) Monte Carlo projection | ![Alpha decay](screenshots/alpha-decay.png) Alpha decay |
-| ![Export contents](screenshots/export-contents.png) Report sections and file name | ![Export look](screenshots/export-look.png) Report style |
-| ![Default list](screenshots/default-list.png) Default stock and index-fund list |
-| ![Search and download](screenshots/download-search.png) Ticker search | ![Downloaded](screenshots/download-result.png) Downloaded, aligned, base-currency result |
-| ![Screenshot import](screenshots/import-review.png) Screenshot import: review before use | ![Appearance](screenshots/appearance.png) Appearance controls |
-| ![Obsidian gold](screenshots/theme-obsidian-gold.png) Preset theme | ![Graphite large](screenshots/theme-graphite-large.png) Graphite, large text |
-| ![PDF](screenshots/report-pdf.png) PDF report, page 1 | ![Excel](screenshots/report-excel.png) Excel workbook, summary sheet |
-| ![Colour-blind PDF](screenshots/report-pdf-colour-blind.png) Colour-blind-safe style, Monte Carlo page | |
+| ![Risk tab](screenshots/risk.png) | ![Comparing portfolios](screenshots/compare.png) |
+| ![Monte Carlo projection](screenshots/monte-carlo.png) | ![Page 1 of the PDF report](screenshots/report-pdf.png) |
 
-Example exports (bundled US sample, every section): [examples/sample_report.pdf](examples/sample_report.pdf),
-[examples/sample_report.xlsx](examples/sample_report.xlsx) and the colour-blind-safe style,
-[examples/sample_report_colour_blind.pdf](examples/sample_report_colour_blind.pdf).
+More screenshots are in [screenshots/](screenshots/), and the
+[user guide](docs/user-guide.md) walks through every tab.
 
-## Problem
+## What the sample shows
 
-Retail investors, students and junior analysts often hold several assets and can see price
-charts but not risk-adjusted performance: how much of the portfolio's risk comes from one
-position, how deep and how long the worst drawdown was, or what a bad day is likely to cost.
-Spreadsheets get these wrong in quiet ways (the wrong Sortino denominator, volatility annualised
-by the wrong factor, silently filled gaps in the data). This project implements the standard
-measures carefully, tests each against a hand-worked example, and states its assumptions.
+The sample portfolio holds 30% technology, 20% consumer, 20% health, 15% manufacturing and 15%
+everything else, reset to those weights every day. Over the 26.8 years it returned 9.28% a year
+(977.75% in total) with 18.65% annual volatility, a Sharpe ratio of 0.57, and a beta of 0.95 to
+the US market. Its worst fall was 50.15%, from October 2007 to March 2009, and it took until
+February 2011 to get back to its old high. On a bad day, one in a hundred, it lost 3.28% or
+more; the normal distribution would have guessed 2.69%, and the extreme-value fit says 3.33%.
 
-## Features
+## Using it from Python
 
-Implemented:
-
-- Total return, annualised return, wealth index
-- Annualised volatility, Sharpe ratio, Sortino ratio
-- Drawdown series, maximum drawdown with peak, trough and recovery dates, longest underwater
-  duration, current drawdown; average drawdown (pain index), Ulcer index and conditional
-  drawdown at risk, with Calmar, pain and Martin ratios (Geboers et al. 2022)
-- Historical, parametric (normal) and extreme-value (generalized Pareto tail) VaR and CVaR at
-  configurable confidence levels (Bozovic 2020)
-- Correlation and covariance, Herfindahl-Hirschman concentration, effective number of
-  positions, contribution to risk
-- Beta, annualised alpha, tracking error, information ratio against a benchmark
-- CSV loading with line-specific errors, and validation of dates, prices, missing data, sample
-  length, suspicious price jumps, weights, column alignment and annualisation frequency
-- Built-in sample of real data: daily US industry and market returns, 2000 to 2026, from the
-  Kenneth R. French Data Library
-- Streamlit interface: sample or uploaded CSV data, editable weights, benchmark selection,
-  tabs for performance, risk, correlation, benchmark, tearsheet, comparison, Monte Carlo and
-  alpha decay, and an assumptions summary
-- Optional price download by ticker (Yahoo Finance via `yfinance`, replaceable provider), with
-  search, common-day or weekly alignment and optional conversion to a base currency using daily
-  exchange rates from the same source. Downloads run in parallel and results are cached in memory
-  for 15 minutes. Offline-tested only.
-- Default list: 25 stocks (US, a few global US listings, and five Saudi names) and 12 index
-  funds, chosen from a picker in the sidebar. The list holds symbols only, no prices, and the
-  symbols have not been checked against the live service from the build environment.
-- PDF report and Excel workbook (summary, performance, risk, stress tests, correlation,
-  benchmark, tearsheet, comparison, Monte Carlo, alpha decay, assumptions; vector PDF charts,
-  native Excel charts), built only when you click the download button. Page 1 opens with a short
-  plain-language summary, the benchmark beside each headline figure and the holdings. Each report
-  can carry your own title and a "Prepared for" line, and states the data source, assumptions and
-  a not-advice notice.
-- Theme customiser: four presets, a custom accent colour (automatically lightened if its contrast
-  against the background is too low), three text sizes, colour-blind-safe chart lines and a line
-  width, kept in the page address so a bookmark restores it. Exports use a print-safe accent.
-- Optional import of positions from a screenshot, using your own Anthropic, OpenAI or DeepSeek
-  API key. The result is shown for review and editing before it becomes weights.
-
-- **Classic tearsheet:** 20 statistics side by side for the portfolio, benchmark and up to four
-  holdings, plus benchmark-relative statistics, a monthly return grid, calendar-year returns,
-  rolling volatility, Sharpe and beta, and the five deepest drawdown episodes.
-- **Rebalancing choice:** every period (constant weights), monthly, quarterly, annually or never
-  (buy-and-hold), with an optional trading cost on each reset and the annual turnover it implies.
-  Every figure, comparison and report follows the choice.
-- **Portfolio comparison:** save weight sets under a name (kept in the session, or as JSON) and
-  compare up to five on identical dates: statistics, holdings, concentration, return correlation.
-  One click adds suggested weights to compare against: minimum risk (with an optional largest
-  weight) and equal risk (risk parity), both from a Ledoit-Wolf shrunk covariance (Kolm et al.
-  2014).
-- **Stress tests:** what a fall of one holding, or of the market (through each holding's beta),
-  would cost, in percent and in money, plus the worst days, weeks and months in the data.
-- **Monte Carlo projection:** Gaussian, Student-t, historical-bootstrap and block-bootstrap
-  models, rebalancing and transaction costs, a seeded fan chart, percentile tables, loss, drawdown
-  and target probabilities, horizon VaR and expected shortfall, and bull, base, bear and severe
-  scenarios. Model output, not a forecast.
-- **Alpha decay:** ten statistics over rolling windows, each rated Excellent, Good, Warning or
-  Critical by how the latest window compares with the earlier ones. A rough flag, not a test.
-- **Reports with selectable sections:** the PDF and Excel files contain the sections you tick,
-  under a file name you choose. Monte Carlo and the comparison are included only if you have run
-  them. Nothing is simulated at export time.
-- **Report style customiser:** presets (including a colour-blind-safe palette and a black and
-  white print style), accent, line colours, width and dash pattern, per-series overrides, paper
-  tone and font, saved and loaded as JSON. The app's chart lines can also be colour-blind safe.
-
-Not implemented yet: time-weighted and money-weighted returns, factor regression, regimes.
-
-## Example
-
-Results for the bundled sample: five US industry portfolios (30% technology, 20% consumer, 20%
-health, 15% manufacturing, 15% other), 6,748 daily returns from 3 January 2000 to 30 October
-2026, constant weights, against the whole US market.
-
-| Statistic | Value |
-|---|---|
-| Total return | 977.75% |
-| Annualised return | 9.28% |
-| Annualised volatility | 18.65% |
-| Sharpe ratio (risk-free 0%) | 0.57 |
-| Maximum drawdown | -50.15% (peak 2007-10-09, trough 2009-03-09, recovered 2011-02-04) |
-| 95% one-day VaR: historical, normal, EVT | 1.79%, 1.89%, 1.80% |
-| 99% one-day VaR: historical, normal, EVT | 3.28%, 2.69%, 3.33% |
-| Beta to the US market | 0.95 |
-
-The 99% row shows why the tail model matters: real daily losses have heavier tails than the
-normal distribution allows.
-
-## Technology
-
-Python 3.12+, NumPy, pandas. Interface: Streamlit and Altair. Exports: reportlab (PDF) and
-openpyxl (Excel). Optional price data: yfinance. Development: pytest, Hypothesis,
-ruff, mypy (strict). No database. Files in, results out.
-
-## Architecture
-
-The core is a plain library with no UI, network or environment dependencies. Metrics are pure
-functions; loaders and validators turn untrusted files into clean pandas objects; `analyse()`
-runs the pipeline and returns one immutable result with warnings. The Streamlit interface
-(`portfolio_risk.ui`) only collects inputs and displays that result; the core never imports it.
-Details are in
-[docs/architecture.md](docs/architecture.md).
-
-## Installation
-
-```bash
-git clone https://github.com/exfps/portfolio-risk-lab.git
-cd portfolio-risk-lab
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-python -m pip install -e .          # library only
-python -m pip install -e ".[app]"   # library and interface
-python -m pip install -e ".[app,data]" # plus price download (yfinance)
-```
-
-For development, install `".[dev]"` instead. The interface needs Streamlit 1.58 or newer
-(older releases fail with current Altair or lack the test helpers).
-
-## Configuration
-
-`AnalysisConfig` holds every parameter that changes a result:
-
-| Parameter | Default | Meaning |
-|---|---|---|
-| `periods_per_year` | 252 | Annualisation factor (365 daily incl. weekends, 52 weekly, 12 monthly) |
-| `risk_free_annual` | 0.0 | Effective annual risk-free rate |
-| `mar_annual` | 0.0 | Minimum acceptable annual return for Sortino |
-| `confidence_levels` | (0.95, 0.99) | VaR and CVaR levels |
-| `min_observations` | 60 | Fewest returns accepted |
-| `rebalancing` | "every period" | How often weights are reset: every period, monthly, quarterly, annually, never |
-
-Three environment variables are read, all optional and all documented in `.env.example`:
-`PORTFOLIO_RISK_DISABLE_DOWNLOAD=1` hides the price download, `PORTFOLIO_RISK_DISABLE_IMPORT=1`
-hides the screenshot import (both useful for a hosted demo), and `PORTFOLIO_RISK_VISION_BASE_URL`
-points the screenshot import at a local test server. No API key is ever read from the
-environment or a file: the screenshot-import key is typed into the page and kept in
-memory for the session. The interface exposes the same settings as `AnalysisConfig` in its sidebar. Its colours
-are set in `.streamlit/config.toml` and `src/portfolio_risk/ui/theme.py`.
-
-## Usage
-
-Input files are a wide price table and a weights file:
-
-```csv
-date,US_TECH,US_HEALTH,US_MARKET
-2000-01-03,101.6300,99.4200,99.3100
-```
-
-```csv
-ticker,weight
-US_TECH,0.30
-US_HEALTH,0.70
-```
-
-To use the interface instead, run `portfolio-risk-lab`; see [Quick start](#quick-start) and
-[docs/user-guide.md](docs/user-guide.md#the-interface). From Python:
+Prices are a CSV with a `date` column and one column per ticker. Weights are a two-column CSV
+of `ticker,weight` with fractions that add up to 1.
 
 ```python
 from portfolio_risk import AnalysisConfig, analyse, load_prices, load_weights
@@ -240,118 +97,75 @@ result = analyse(prices, weights, config, benchmark="US_MARKET")
 print(result.performance.sharpe_ratio)
 print(result.performance.drawdown.max_drawdown)
 print(result.risk_contribution)
-for note in result.warnings:
-    print("warning:", note)
 ```
 
-The full file format, result fields and error messages are in
-[docs/user-guide.md](docs/user-guide.md).
+Bad files are rejected with a message that names the line and the problem, and anything
+doubtful, like a short history or a suspicious jump in price, comes back in `result.warnings`.
+The [user guide](docs/user-guide.md) has the file formats, every setting and every error message.
 
-## Project structure
+## How it's built
 
-```
-src/portfolio_risk/   library (see docs/architecture.md)
-  data/               optional price providers, alignment, FX, cache
-  simulation/         Monte Carlo models, engine and statistics (NumPy only)
-  report/             PDF and Excel exporters, report styles, selectable sections
-  vision/             optional screenshot import (bring your own key)
-  ui/                 Streamlit interface, tab views, charts, theme and report-style panels
-tests/                unit, property-based, malformed-input, report and interface tests
-examples/             sample weights, holdings image and example reports
-scripts/              sample data, example reports, screenshot capture, browser check
-screenshots/          interface screenshots
-streamlit_app.py      entry point for Streamlit Community Cloud
-docs/                 methodology, architecture, user guide, roadmap, verification checklist
-```
+The core is plain Python with NumPy and pandas. It has no interface, makes no network calls
+and writes no files. The app uses Streamlit and Altair, the reports use reportlab and openpyxl,
+and price download uses the unofficial `yfinance` package. Installing with `.[app]` gives you
+the app without download, and plain `-e .` gives you just the library. More on the layout is in
+[docs/architecture.md](docs/architecture.md).
 
-## Testing
+To run the checks:
 
 ```bash
+python -m pip install -e ".[dev]"
 python -m pytest --cov
 ruff check . && ruff format --check . && mypy
 ```
 
-The suite has 570 tests. Each metric is checked against a value worked by hand (the working is
-in the test and in [docs/methodology.md](docs/methodology.md)), against properties that must
-always hold (contributions sum to 1, CVaR is at least VaR, drawdown is within [-1, 0]), and
-against malformed input. Reports are checked by reading the generated PDF and workbook back.
-Line coverage is 96% (measured with `pytest --cov`). The coverage figure excludes `ui/app.py`,
-because Streamlit's test harness runs the script in a way coverage cannot trace; the
-interface tests exercise it. `scripts/browser_check.py` is an optional end-to-end check that
-drives the running app in Chromium; it needs `pip install playwright` and
-`python -m playwright install chromium`. It was last run on Linux with Python 3.13 before the
-0.2 views were added; `scripts/capture_screenshots.py` drives the newer views in a real browser.
-Windows has not been tested on real hardware; CI runs the tests on Windows and Linux with
-Python 3.12, 3.13, 3.14 and 3.15.
+There are 570 tests, with 96% line coverage. Each measure is tested against a number worked out
+by hand, against rules that must always hold (risk contributions add up to 1, expected shortfall
+is never below VaR), and against broken input. CI runs them on Linux and Windows with Python
+3.12 to 3.15. `scripts/browser_check.py` also drives the running app in a real browser; it last
+passed 28 of 28 checks on macOS with Python 3.15.
 
-## Roadmap
+## Limits
 
-Detailed status is in [docs/roadmap.md](docs/roadmap.md).
+This describes the past and nothing more. VaR and the ratios assume the history you supply is
+representative and that returns are roughly independent from day to day, which real markets
+don't quite honour. Tail figures from less than about a year of daily data are shaky. Trading
+costs are a flat rate on what's traded, with no taxes or market impact, and only long positions
+are supported. Prices are assumed to be adjusted for dividends and splits and in one currency;
+only downloaded prices can be converted. The Monte Carlo projection describes a model fitted to
+your data, not the future. Download and screenshot import have only been tested against fake
+services, and the reports have been checked by reading the files back and in LibreOffice, not in
+Microsoft Excel. The full list is in [docs/methodology.md](docs/methodology.md#15-limitations),
+and what's planned next is in [docs/roadmap.md](docs/roadmap.md). None of this is investment
+advice.
 
-1. **0.2.0:** verify price download and Gulf coverage against the live provider
-   ([checklist](docs/verification.md)), deploy on Streamlit Community Cloud, confirm on Windows.
-2. **GCC support:** Gulf trading calendars, local benchmark shortcuts, Shariah-screen flag,
-   Arabic and right-to-left layout.
-3. **Done:** price download, base-currency conversion, PDF and Excel export with selectable
-   sections and styles, theme customiser, Monte Carlo, alpha decay, tearsheet, comparison,
-   rebalancing choice, suggested weights, stress tests.
-4. **Next:** harden the screenshot import (real provider tests, downscale images, strip metadata).
-5. **Then:** transactions input, time-weighted and money-weighted returns (XIRR).
-6. **Later:** regimes, factor regression.
+## Data and credits
 
-## Known limitations
+The sample prices in `src/portfolio_risk/data/sample_prices.csv` are built from the
+[Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html),
+using the daily value-weighted returns of the five industry portfolios and of the market, with
+dividends included. The library's files are marked "Copyright Eugene F. Fama and Kenneth R.
+French". They are free to download and widely used in teaching and research, and they are
+credited here; check that notice before any commercial use. `scripts/fetch_sample_data.py`
+rebuilds the file.
 
-- Long-only weights, reset by a rebalancing rule at no cost. No shorts or leverage.
-- Currency conversion exists only for downloaded prices (provider exchange rates, last rate on or
-  before each date); uploaded CSVs are never converted. Prices assumed adjusted; no fees, taxes or dividends are modelled.
-- VaR and the annualised ratios rely on assumptions (a representative sample, serially
-  uncorrelated returns, normality for the parametric variants) that real returns violate.
-- Tail estimates from fewer than about 250 observations are unreliable.
-- Monte Carlo output describes a fitted model, not the future. A calm estimation window gives
-  calm futures, the historical average return is a noisy input, and a bootstrap cannot create an
-  event absent from the history.
-- Alpha-decay ratings compare the latest window with overlapping earlier windows, so the
-  z-score is a rough flag and the thresholds are conventions.
-- Reports are checked in LibreOffice and by reading the files back, not in Microsoft Excel.
-- The library checks for corrupt input, not for incorrect input.
+Prices from *Search and download* come from Yahoo Finance, whose terms limit them to personal
+use. Nothing downloaded is stored in this repository. For commercial use, plug in a licensed
+provider through `portfolio_risk.data.base`.
 
-The full list is in [docs/methodology.md](docs/methodology.md#15-limitations). These are
-analytical tools, not investment advice or a guarantee of future performance.
+The app bundles the Inter font under the SIL Open Font License 1.1, so it never calls a font
+service.
 
-## Data sources and attribution
+## Privacy
 
-The interface bundles one font, Inter, under the SIL Open Font License 1.1
-(`src/portfolio_risk/ui/fonts/`, licence text alongside). It is embedded in the page, so the
-interface requests nothing from a font service.
+The library sends nothing anywhere, and the app keeps uploads in memory only. Two optional
+features make requests, and only when you use them: price download sends ticker symbols and
+dates to Yahoo, and screenshot import sends the image to the AI provider you pick, with the API
+key you type in. That key is kept for the session and never saved. Please don't commit real
+holdings to a public repository. [SECURITY.md](SECURITY.md) has the details.
 
-The built-in sample (`src/portfolio_risk/data/sample_prices.csv`) is built from the
-[Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html):
-daily value-weighted returns of the five industry portfolios and of the US market (Mkt-RF plus
-RF), with dividends, turned into index levels. The library's files carry "Copyright Eugene F.
-Fama and Kenneth R. French" and are built from CRSP data; they are free to download and widely
-used in research and teaching, credited here. `scripts/fetch_sample_data.py` rebuilds the file.
+## Contributing and licence
 
-The optional *Search and download* feature fetches prices from Yahoo Finance at the user's
-request through the unofficial `yfinance` library. Yahoo's terms limit that data to personal use;
-nothing downloaded is stored in or redistributed by this repository. It has been tested against a
-fake client only, so live behaviour and Gulf exchange coverage are unverified. Use a licensed
-provider (the interface in `portfolio_risk.data.base`) for any commercial use.
-
-## Security considerations
-
-The core library performs no network access and writes no files. The interface runs on your own
-machine and keeps uploads in memory only; Streamlit usage statistics are switched off in
-`.streamlit/config.toml`. Two optional features make requests, and only when you use them:
-screenshot import sends the image to the provider you choose, with your API key, and price
-download sends ticker symbols and dates to Yahoo Finance. Portfolio files can be sensitive: do not
-commit real holdings. See [SECURITY.md](SECURITY.md) for exactly what that feature does and does
-not protect.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Formula changes need a hand-calculated test and a
-methodology update.
-
-## Licence
-
-MIT. See [LICENSE](LICENSE).
+Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Any change to a
+formula needs a test worked out by hand and an update to the methodology. The code is under the
+MIT licence; see [LICENSE](LICENSE).

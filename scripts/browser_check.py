@@ -90,11 +90,13 @@ class Session:
 
     def upload_mode(self) -> None:
         self.page.get_by_text("Upload CSV files").click()
-        self.page.wait_for_selector('input[type="file"]', state="attached", timeout=30_000)
+        # Wait for the redraw to finish; a file sent before then is dropped by the rerun.
+        self.page.wait_for_selector(".notice >> text=Upload a prices CSV", timeout=30_000)
 
     def upload(self, slot: int, name: str) -> None:
         self.page.locator('input[type="file"]').nth(slot).set_input_files(str(self.fixtures / name))
-        self.page.wait_for_timeout(2500)
+        self.page.wait_for_selector(f"{ALERTS}, {METRICS}", timeout=60_000)
+        self.page.wait_for_timeout(1500)
 
     def alerts(self) -> str:
         return " | ".join(self.page.locator(ALERTS).all_inner_texts())
@@ -155,7 +157,10 @@ def scenario_bad_prices(s: Session, shots: Path | None) -> None:
     s.upload(0, "unsorted.csv")
     check("unsorted file: clear error", "ascending" in s.alerts(), s.alerts()[:80])
     s.page.get_by_text("Sort dates if out of order").click()
-    s.page.wait_for_selector(METRICS, timeout=30_000)
+    for _ in range(60):  # sorting and analysing 27 years of daily data takes a few seconds
+        if len(s.metrics()) >= 6:
+            break
+        s.page.wait_for_timeout(1000)
     check("unsorted file + sort option: results shown", len(s.metrics()) >= 6)
 
 
@@ -176,8 +181,11 @@ def scenario_weights(s: Session) -> None:
     s.upload_mode()
     s.upload(0, "prices.csv")
     s.upload(1, "weights.csv")
-    s.page.wait_for_selector(METRICS, timeout=30_000)
-    check("prices + weights files reproduce the sample Sharpe", s.metrics().get("Sharpe") == "0.71")
+    for _ in range(30):  # the equal-weight figures from the first upload are replaced on rerun
+        if s.metrics().get("Sharpe") == "0.57":
+            break
+        s.page.wait_for_timeout(1000)
+    check("prices + weights files reproduce the sample Sharpe", s.metrics().get("Sharpe") == "0.57")
     for name, expected in [
         ("weights_sum_09.csv", "sum to 0.9, not 1"),
         ("weights_percent.csv", "percentages"),
@@ -238,6 +246,7 @@ def scenario_screenshot_import(s: Session, fake: object, shots: Path | None) -> 
     s.page.get_by_text("I understand this image will be sent to").click()
     s.page.get_by_role("button", name="Read screenshot").click()
     s.page.wait_for_selector("text=Check every row", timeout=30_000)
+    s.page.wait_for_selector("text=Tokens used", timeout=30_000)  # drawn just after the heading
     check("screenshot: review step shown", True)
     check(
         "screenshot: token usage shown",

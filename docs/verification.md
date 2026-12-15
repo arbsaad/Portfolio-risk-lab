@@ -12,7 +12,7 @@ assumed to work; items are ticked only when they were observed.
 | Interface | Streamlit's test harness, and a real Chromium browser driven by `scripts/capture_screenshots.py` and `scripts/browser_check.py` (Linux, Python 3.13). |
 | PDF | Built and read back page by page; text extracted with pypdf in the tests; style effects (fonts, paper tone, line colours, widths, dash patterns) asserted from the page content. |
 | Excel | Built with openpyxl, opened and rendered through LibreOffice, values compared with the PDF; chart colours and dash styles asserted from the workbook XML. |
-| Screenshots | Regenerated with `python scripts/capture_screenshots.py` from the bundled US sample and an offline provider. Most images predate the switch to real data; the PDF report image is current. |
+| Screenshots | Regenerated with `python scripts/capture_screenshots.py` from the bundled US sample and an offline provider. All re-captured from the real sample on 2026-12-15 (macOS, Python 3.15); the report images are rendered from `examples/`. `scripts/browser_check.py` passed 28 of 28 checks the same day. |
 
 ## Not checked
 

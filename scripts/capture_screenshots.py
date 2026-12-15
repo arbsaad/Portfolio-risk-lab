@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from fake_provider import serve  # noqa: E402
 from portfolio_risk.sample_data import sample_prices  # noqa: E402
+from portfolio_risk.ui.market import DEFAULT_TICKERS  # noqa: E402
 from portfolio_risk.vision.providers import BASE_URL_OVERRIDE  # noqa: E402
 
 METRICS = '[data-testid="stMetric"]'
@@ -100,9 +101,12 @@ def scene_compare(page: Page, out: Path) -> None:
         panel.locator("input[type=file][accept*='json']").set_input_files(path)
         page.wait_for_selector("text=Loaded 2 portfolios", timeout=30_000)
     box = page.get_by_label("Portfolios to compare")
-    box.click()
-    for name in ("Equity heavy", "Defensive"):
-        page.get_by_role("option", name=name).click()
+    for name in ("Equity heavy", "Defensive"):  # typing filters the list; Enter picks the match
+        box.click()
+        box.fill(name)
+        page.get_by_role("option", name=name).wait_for(timeout=30_000)
+        box.press("Enter")
+        page.wait_for_timeout(800)
     page.keyboard.press("Escape")
     page.wait_for_selector("text=Key statistics", timeout=30_000)
     page.wait_for_timeout(2000)
@@ -200,9 +204,14 @@ def scene_download(page: Page, url: str, out: Path) -> None:
     page.wait_for_selector("text=Add to portfolio", timeout=30_000)
     page.wait_for_timeout(500)
     shoot(page, out, "download-search.png")
+    tickers = page.get_by_role("combobox", name="Tickers")
+    tickers.click()  # the box starts with real ETFs, which the offline provider does not serve
+    for _ in range(len(DEFAULT_TICKERS)):
+        tickers.press("Backspace")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(800)
     page.get_by_role("button", name="Add to portfolio").click()
     page.wait_for_timeout(800)
-    tickers = page.get_by_role("combobox", name="Tickers")
     for symbol in ("US_TECH", "US_HEALTH"):
         tickers.click()
         tickers.fill(symbol)
