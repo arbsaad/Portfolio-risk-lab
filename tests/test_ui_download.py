@@ -78,7 +78,13 @@ def test_search_adds_a_ticker() -> None:
     app.radio[0].set_value("Search and download").run()
     app.text_input(key="search_q").set_value("aramco").run()
     app = press(app, "Add to portfolio")
-    assert app.session_state[market.TICKERS] == ["2222.SR"]
+    assert app.session_state[market.TICKERS] == [*market.DEFAULT_TICKERS, "2222.SR"]
+
+
+def test_the_ticker_box_starts_with_a_ready_mix_of_real_funds() -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app.radio[0].set_value("Search and download").run()
+    assert app.multiselect(key=market.TICKER_BOX).value == list(market.DEFAULT_TICKERS)
 
 
 def test_typed_ticker_survives_adding_another_from_search() -> None:
@@ -101,7 +107,7 @@ def test_removed_ticker_stays_removed_after_an_add() -> None:
 
 def test_tickers_are_kept_after_switching_to_the_sample_and_back() -> None:
     app = open_download(["AAPL"])
-    app.radio[0].set_value("Synthetic sample").run()
+    app.radio[0].set_value("US market sample").run()
     app.radio[0].set_value("Search and download").run()
     assert app.multiselect(key=market.TICKER_BOX).value == ["AAPL"]
 

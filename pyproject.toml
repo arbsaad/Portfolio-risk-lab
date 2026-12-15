@@ -67,7 +67,7 @@ version = { attr = "portfolio_risk.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-portfolio_risk = ["py.typed", "ui/style.css", "ui/fonts/*", "data/universe.json"]
+portfolio_risk = ["py.typed", "ui/style.css", "ui/fonts/*", "data/universe.json", "data/sample_prices.csv"]
 
 [tool.ruff]
 line-length = 100

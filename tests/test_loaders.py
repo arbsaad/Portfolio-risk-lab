@@ -123,7 +123,7 @@ def test_malformed_weight_files_get_specific_messages(text: str, message: str) -
 
 def test_bundled_example_files_load() -> None:
     root = Path(__file__).resolve().parents[1] / "examples"
-    frame = load_prices(root / "sample_prices_synthetic.csv")
-    weights = load_weights(root / "sample_weights_synthetic.csv")
-    assert frame.shape == (757, 7)
+    frame = load_prices(root.parent / "src/portfolio_risk/data/sample_prices.csv")
+    weights = load_weights(root / "sample_weights.csv")
+    assert frame.shape == (6749, 6)
     assert weights.sum() == pytest.approx(1.0)

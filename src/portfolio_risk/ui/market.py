@@ -39,6 +39,8 @@ TICKERS = "tickers"
 TICKER_BOX = "ticker_box"
 DOWNLOAD = "downloaded_prices"
 MAX_TICKERS = 25
+# A ready-made mix of real funds: US, developed and emerging stocks, Treasuries, corporate bonds, gold.
+DEFAULT_TICKERS = ("SPY", "VEA", "VWO", "IEF", "LQD", "GLD")
 ALIGNMENTS: dict[str, Alignment] = {
     "Common trading days (daily)": "common",
     "Weekly, last price of the week": "weekly",
@@ -182,6 +184,7 @@ def sidebar_download() -> bytes | None:
     )
     _default_list()
     _search_box()
+    st.session_state.setdefault(TICKERS, list(DEFAULT_TICKERS))
     if TICKER_BOX not in st.session_state:
         st.session_state[TICKER_BOX] = list(st.session_state.get(TICKERS, []))
     symbols = st.multiselect(

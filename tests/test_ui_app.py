@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 from streamlit.testing.v1.element_tree import FileUploader, Selectbox
 
 from fake_provider import Fake
-from portfolio_risk.sample_data import generate_sample_prices
+from portfolio_risk.sample_data import sample_prices
 
 APP = Path(__file__).resolve().parents[1] / "src" / "portfolio_risk" / "ui" / "app.py"
 ENTRY = Path(__file__).resolve().parents[1] / "streamlit_app.py"
@@ -50,16 +50,16 @@ def test_sample_data_renders_every_section() -> None:
         "Assumptions",
     ]
     metrics = metric_values(app)
-    assert metrics["Total return"] == "22.66%"
-    assert metrics["Sharpe"] == "0.71"
-    assert metrics["Max drawdown"] == "-11.65%"
-    assert any("synthetic" in block.value.lower() for block in app.markdown)
+    assert metrics["Total return"] == "977.75%"
+    assert metrics["Sharpe"] == "0.57"
+    assert metrics["Max drawdown"] == "-50.15%"
+    assert any("Kenneth R. French" in block.value for block in app.markdown)
 
 
 def test_the_entry_point_for_hosted_deployments_runs_the_same_app() -> None:
     app = run(ENTRY)
     assert not app.exception
-    assert metric_values(app)["Total return"] == "22.66%"
+    assert metric_values(app)["Total return"] == "977.75%"
 
 
 def test_upload_mode_waits_for_a_file_instead_of_failing() -> None:
@@ -111,7 +111,7 @@ def _uploader(app: AppTest, label: str) -> FileUploader:
 
 
 def _upload_app() -> AppTest:
-    prices = generate_sample_prices().to_csv(lineterminator="\n").encode()
+    prices = sample_prices().to_csv(lineterminator="\n").encode()
     app = run()
     app.radio[0].set_value("Upload CSV files").run()
     _uploader(app, "Prices CSV").set_value(("prices.csv", prices, "text/csv")).run()
@@ -143,7 +143,7 @@ def _visible_text(app: AppTest) -> str:
     return "\n".join(str(part) for part in parts)
 
 
-def test_the_screenshot_section_is_hidden_for_the_synthetic_sample() -> None:
+def test_the_screenshot_section_is_hidden_for_the_bundled_sample() -> None:
     app = run()
     assert not any("screenshot" in expander.label.lower() for expander in app.expander)
 
@@ -160,7 +160,7 @@ def test_reading_a_screenshot_then_confirming_changes_the_weights(fake: Fake) ->
     fake.reply["body"] = _answer(
         [
             {"ticker": "syn_eq_us", "market_value": 6000, "weight_percent": None},
-            {"ticker": "SYN_GOVT", "market_value": 4000, "weight_percent": None},
+            {"ticker": "US_HEALTH", "market_value": 4000, "weight_percent": None},
         ]
     )
     app = _upload_app()
@@ -193,8 +193,8 @@ def test_a_provider_error_is_shown_without_the_key(fake: Fake) -> None:
 def test_percentages_that_do_not_add_up_are_refused_at_confirmation(fake: Fake) -> None:
     fake.reply["body"] = _answer(
         [
-            {"ticker": "SYN_EQ_US", "market_value": None, "weight_percent": 40},
-            {"ticker": "SYN_GOVT", "market_value": None, "weight_percent": 30},
+            {"ticker": "US_TECH", "market_value": None, "weight_percent": 40},
+            {"ticker": "US_HEALTH", "market_value": None, "weight_percent": 30},
         ]
     )
     app = _click(_read_screenshot(_upload_app()), "Use as weights")
@@ -205,12 +205,12 @@ def test_percentages_that_do_not_add_up_are_refused_at_confirmation(fake: Fake) 
 
 def test_imported_weights_do_not_survive_a_different_prices_file(fake: Fake) -> None:
     fake.reply["body"] = _answer(
-        [{"ticker": "SYN_EQ_US", "market_value": 1, "weight_percent": None}]
+        [{"ticker": "US_TECH", "market_value": 1, "weight_percent": None}]
     )
     app = _click(_read_screenshot(_upload_app()), "Use as weights")
     assert any("imported from a screenshot" in block.value for block in app.markdown)
 
-    other = b"date,SYN_EQ_US,SYN_GOVT\n" + b"".join(
+    other = b"date,US_TECH,US_HEALTH\n" + b"".join(
         f"2024-01-{day:02d},{100 + day},{100 - day / 10}\n".encode() for day in range(1, 29)
     )
     _uploader(app, "Prices CSV").set_value(("other.csv", other, "text/csv")).run()

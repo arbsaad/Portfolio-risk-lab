@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from fake_provider import serve  # noqa: E402
-from portfolio_risk.sample_data import generate_sample_prices  # noqa: E402
+from portfolio_risk.sample_data import sample_prices  # noqa: E402
 from portfolio_risk.vision.providers import BASE_URL_OVERRIDE  # noqa: E402
 
 METRICS = '[data-testid="stMetric"]'
@@ -76,8 +76,8 @@ def scene_compare(page: Page, out: Path) -> None:
     tab(page, "Compare")
     page.wait_for_selector("text=Saved portfolios", timeout=30_000)
     sample = {
-        "Equity heavy": {"SYN_EQ_US": 0.4, "SYN_EQ_EU": 0.3, "SYN_EQ_EM": 0.2, "SYN_GOVT": 0.1},
-        "Defensive": {"SYN_GOVT": 0.5, "SYN_CORP": 0.3, "SYN_EQ_US": 0.2},
+        "Equity heavy": {"US_TECH": 0.4, "US_CONSUMER": 0.3, "US_MANUFACTURING": 0.2, "US_HEALTH": 0.1},
+        "Defensive": {"US_HEALTH": 0.5, "US_OTHER": 0.3, "US_TECH": 0.2},
     }
     with tempfile.TemporaryDirectory() as tmp:
         path = f"{tmp}/portfolios.json"
@@ -217,8 +217,8 @@ def scene_download(page: Page, url: str, out: Path) -> None:
 def scene_import(page: Page, url: str, out: Path, fake: object, workdir: Path) -> None:
     holdings = ROOT / "examples" / "sample_holdings_screenshot.png"
     prices = workdir / "prices.csv"
-    generate_sample_prices().to_csv(prices, float_format="%.4f")
-    names = ["SYN_EQ_US", "SYN_EQ_EU", "SYN_EQ_EM", "SYN_GOVT", "SYN_CORP", "SYN_COMMOD"]
+    sample_prices().to_csv(prices, float_format="%.4f")
+    names = ["US_TECH", "US_CONSUMER", "US_MANUFACTURING", "US_HEALTH", "US_OTHER", "SYN_COMMOD"]
     values = [30000, 15000, 10000, 25000, 10000, 10000]
     fake.reply["body"] = {  # type: ignore[attr-defined]
         "content": [

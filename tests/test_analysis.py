@@ -11,9 +11,10 @@ import pytest
 
 from portfolio_risk import AnalysisConfig, analyse, load_prices, load_weights
 from portfolio_risk.errors import DataValidationError, InsufficientDataError
-from portfolio_risk.sample_data import generate_sample_prices, sample_weights
+from portfolio_risk.sample_data import sample_prices, sample_weights
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+SAMPLE_FILE = Path(__file__).resolve().parents[1] / "src/portfolio_risk/data/sample_prices.csv"
 
 
 def two_asset_prices(*, with_benchmark: bool = False) -> pd.DataFrame:
@@ -122,36 +123,32 @@ def test_var_table_has_one_row_per_confidence_level() -> None:
 # -- bundled sample ----------------------------------------------------------------------------
 
 
-def test_committed_example_files_match_the_generator() -> None:
-    generated = generate_sample_prices()
-    committed = load_prices(EXAMPLES / "sample_prices_synthetic.csv")
-    assert committed.shape == generated.shape
-    assert np.allclose(committed.to_numpy(), generated.to_numpy(), atol=5e-5)
-    weights = load_weights(EXAMPLES / "sample_weights_synthetic.csv")
+def test_bundled_sample_passes_the_public_loader_and_matches_the_example_weights() -> None:
+    bundled = sample_prices()
+    assert np.allclose(load_prices(SAMPLE_FILE).to_numpy(), bundled.to_numpy())
+    assert bundled.index[0] == pd.Timestamp("1999-12-31")
+    assert (bundled.iloc[0] == 100.0).all()  # every series starts at 100
+    weights = load_weights(EXAMPLES / "sample_weights.csv")
     assert weights.equals(sample_weights().rename("weight").rename_axis("ticker"))
-
-
-def test_sample_generation_is_deterministic() -> None:
-    assert generate_sample_prices().equals(generate_sample_prices())
-    assert not generate_sample_prices(seed=1).equals(generate_sample_prices(seed=2))
+    changed = sample_prices()
+    changed.iloc[0, 0] = -1.0  # callers get a copy and cannot change the cached data
+    assert sample_prices().iloc[0, 0] == 100.0
 
 
 def test_sample_analysis_snapshot() -> None:
-    """Pins the numbers quoted in the README. These come from synthetic data."""
+    """Pins the numbers quoted in the README, from the bundled real US data (2000 to 2026)."""
     result = analyse(
-        load_prices(EXAMPLES / "sample_prices_synthetic.csv"),
-        load_weights(EXAMPLES / "sample_weights_synthetic.csv"),
-        benchmark="SYN_BENCH",
+        load_prices(SAMPLE_FILE), load_weights(EXAMPLES / "sample_weights.csv"), benchmark="US_MARKET"
     )
     performance = result.performance
-    assert result.observations == 756
+    assert result.observations == 6748
     assert result.warnings == ()
-    assert performance.total_return == pytest.approx(0.2266, abs=5e-5)
-    assert performance.cagr == pytest.approx(0.0705, abs=5e-5)
-    assert performance.annualised_volatility == pytest.approx(0.1030, abs=5e-5)
-    assert performance.sharpe_ratio == pytest.approx(0.713, abs=5e-4)
-    assert performance.drawdown.max_drawdown == pytest.approx(-0.1165, abs=5e-5)
-    assert performance.drawdown.recovery == pd.Timestamp("2023-11-15")
-    assert result.var[0].historical_var == pytest.approx(0.0100, abs=5e-5)
+    assert performance.total_return == pytest.approx(9.7775, abs=5e-5)
+    assert performance.cagr == pytest.approx(0.0928, abs=5e-5)
+    assert performance.annualised_volatility == pytest.approx(0.1865, abs=5e-5)
+    assert performance.sharpe_ratio == pytest.approx(0.570, abs=5e-4)
+    assert performance.drawdown.max_drawdown == pytest.approx(-0.5015, abs=5e-5)
+    assert performance.drawdown.recovery == pd.Timestamp("2011-02-04")
+    assert result.var[0].historical_var == pytest.approx(0.0179, abs=5e-5)
     assert result.benchmark is not None
-    assert result.benchmark.beta == pytest.approx(0.939, abs=5e-4)
+    assert result.benchmark.beta == pytest.approx(0.951, abs=5e-4)

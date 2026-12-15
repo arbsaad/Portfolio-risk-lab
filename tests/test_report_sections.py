@@ -17,16 +17,16 @@ from portfolio_risk.report.excel import build_workbook
 from portfolio_risk.report.inputs import KEYS, ReportInputs, resolve, unavailable
 from portfolio_risk.report.pdf import build_pdf
 from portfolio_risk.returns import simple_returns
-from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights
+from portfolio_risk.sample_data import BENCHMARK, sample_prices, sample_weights
 from portfolio_risk.simulation import SimulationConfig, make_model, run_simulation
 from portfolio_risk.ui.tearsheet_tables import named_returns
 
-META = ReportMeta(source_note="Synthetic sample data")
+META = ReportMeta(source_note="US industry sample data")
 
 
 @pytest.fixture(scope="module")
 def prices() -> pd.DataFrame:
-    return generate_sample_prices()
+    return sample_prices()
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +37,7 @@ def result(prices: pd.DataFrame) -> AnalysisResult:
 @pytest.fixture(scope="module")
 def full(result: AnalysisResult, prices: pd.DataFrame) -> ReportInputs:
     weights = sample_weights()
-    other = pd.Series({"SYN_GOVT": 0.6, "SYN_CORP": 0.4})
+    other = pd.Series({"US_HEALTH": 0.6, "US_OTHER": 0.4})
     comparison = compare(prices, {"Current": weights, "Defensive": other}, result.config, BENCHMARK)
     config = SimulationConfig(n_paths=500, horizon_years=2, seed=1)
     sims = [
@@ -45,7 +45,7 @@ def full(result: AnalysisResult, prices: pd.DataFrame) -> ReportInputs:
         for m in ("gaussian", "bootstrap")
     ]
     return ReportInputs(
-        tearsheet=named_returns(result, prices, BENCHMARK, ["SYN_EQ_US"]),
+        tearsheet=named_returns(result, prices, BENCHMARK, ["US_TECH"]),
         comparison=comparison,
         simulation=sims,
         benchmark=BENCHMARK,

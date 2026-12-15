@@ -21,27 +21,22 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from portfolio_risk.analysis import AnalysisResult
 from portfolio_risk.report.inputs import ReportInputs, resolve
 from portfolio_risk.report.look import look, make_look, use
-from portfolio_risk.report.meta import ReportMeta
+from portfolio_risk.report.meta import DISCLAIMER, ReportMeta
 from portfolio_risk.report.pdf_parts import MARGIN, PAGE_H, PAGE_W, make_styles
 from portfolio_risk.report.pdf_sections import BUILDERS, Context
 from portfolio_risk.report.style import ReportStyle
 from portfolio_risk.ui import formatting
 
 
-def _footer(meta: ReportMeta):  # type: ignore[no-untyped-def]
-    def draw(canvas: Canvas, doc: SimpleDocTemplate) -> None:
-        canvas.saveState()
-        canvas.setFillColor(look().paper)  # the page tone, drawn before the content
-        canvas.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)
-        canvas.setFont(look().font, 7)
-        canvas.setFillColor(look().muted)
-        canvas.drawString(
-            MARGIN, 10 * mm, f"Portfolio Risk Lab {meta.version}  |  not investment advice"
-        )
-        canvas.drawRightString(PAGE_W - MARGIN, 10 * mm, f"Page {doc.page}")
-        canvas.restoreState()
-
-    return draw
+def _page(canvas: Canvas, doc: SimpleDocTemplate) -> None:
+    """Page tone behind the content and the page number. Nothing else is printed in the margin."""
+    canvas.saveState()
+    canvas.setFillColor(look().paper)
+    canvas.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)
+    canvas.setFont(look().font, 7)
+    canvas.setFillColor(look().muted)
+    canvas.drawRightString(PAGE_W - MARGIN, 10 * mm, f"Page {doc.page}")
+    canvas.restoreState()
 
 
 def build_pdf(
@@ -106,6 +101,7 @@ def _render(
     ]
     for key in chosen:
         story += BUILDERS[key](context)
-    footer = _footer(meta)
-    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    if "assumptions" not in chosen:  # the disclaimer is never dropped, only moved here
+        story += [Spacer(1, 10), Paragraph(escape(DISCLAIMER), st["small"])]
+    doc.build(story, onFirstPage=_page, onLaterPages=_page)
     return buffer.getvalue()

@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
 from fake_provider import serve
 from portfolio_risk.cli import build_command
-from portfolio_risk.sample_data import generate_sample_prices, sample_weights
+from portfolio_risk.sample_data import sample_prices, sample_weights
 from portfolio_risk.vision.providers import BASE_URL_OVERRIDE
 
 METRICS = '[data-testid="stMetric"]'
@@ -53,7 +53,7 @@ def free_port() -> int:
 
 def write_fixtures(folder: Path) -> None:
     """Valid and deliberately broken inputs, all derived from the synthetic sample."""
-    prices = generate_sample_prices().to_csv(float_format="%.4f", lineterminator="\n")
+    prices = sample_prices().to_csv(float_format="%.4f", lineterminator="\n")
     lines = prices.splitlines()
     weights = sample_weights()
     (folder / "prices.csv").write_text(prices, encoding="utf-8")
@@ -76,7 +76,7 @@ def write_fixtures(folder: Path) -> None:
         encoding="utf-8",
     )
     (folder / "weights_unknown.csv").write_text(
-        "ticker,weight\nSYN_EQ_US,0.5\nNOPE,0.5\n", encoding="utf-8"
+        "ticker,weight\nUS_TECH,0.5\nNOPE,0.5\n", encoding="utf-8"
     )
 
 
@@ -214,8 +214,8 @@ def scenario_screenshot_import(s: Session, fake: object, shots: Path | None) -> 
                     {
                         "currency": "USD",
                         "positions": [
-                            {"ticker": "SYN_EQ_US", "market_value": 7000, "weight_percent": None},
-                            {"ticker": "SYN_GOVT", "market_value": 3000, "weight_percent": None},
+                            {"ticker": "US_TECH", "market_value": 7000, "weight_percent": None},
+                            {"ticker": "US_HEALTH", "market_value": 3000, "weight_percent": None},
                         ],
                     }
                 ),

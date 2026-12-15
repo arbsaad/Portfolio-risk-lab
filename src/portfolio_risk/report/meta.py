@@ -12,7 +12,7 @@ from portfolio_risk import __version__
 class ReportMeta:
     """Descriptive text printed on exports.
 
-    ``source_note`` says where the prices came from (for example "Synthetic sample data" or
+    ``source_note`` says where the prices came from (for example "US industry and market returns" or
     "Uploaded CSV file"), because a report that hides its data source is not reproducible.
     ``accent`` is a ``#RRGGBB`` colour used for headings and charts; it follows the interface
     theme when the person has customised it.

@@ -11,6 +11,10 @@ import pandas as pd
 
 from portfolio_risk.ui import theme
 
+# Altair stops at 5,000 rows by default; 20 years of daily prices is about 5,000. The data is
+# already in memory and Vega draws this many points without trouble.
+alt.data_transformers.disable_max_rows()
+
 Chart = alt.Chart | alt.LayerChart
 _HEIGHT = 260
 _FONT = "Inter, system-ui, sans-serif"

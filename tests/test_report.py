@@ -15,11 +15,11 @@ from portfolio_risk.report import ReportMeta, excel_common
 from portfolio_risk.report.excel import build_workbook
 from portfolio_risk.report.inputs import ReportInputs
 from portfolio_risk.report.pdf import build_pdf
-from portfolio_risk.sample_data import BENCHMARK, generate_sample_prices, sample_weights
+from portfolio_risk.sample_data import BENCHMARK, sample_prices, sample_weights
 from portfolio_risk.ui import formatting
 
 META = ReportMeta(
-    source_note="Synthetic sample data",
+    source_note="US industry sample data",
     risk_free_source="3-month SAIBOR",
     generated=dt.datetime(2026, 11, 8, 12, 0, tzinfo=dt.UTC),
 )
@@ -27,12 +27,12 @@ META = ReportMeta(
 
 @pytest.fixture(scope="module")
 def result() -> AnalysisResult:
-    return analyse(generate_sample_prices(), sample_weights(), AnalysisConfig(), BENCHMARK)
+    return analyse(sample_prices(), sample_weights(), AnalysisConfig(), BENCHMARK)
 
 
 @pytest.fixture(scope="module")
 def no_benchmark() -> AnalysisResult:
-    prices = generate_sample_prices().drop(columns=[BENCHMARK])
+    prices = sample_prices().drop(columns=[BENCHMARK])
     return analyse(prices, sample_weights(), AnalysisConfig())
 
 
@@ -54,7 +54,7 @@ def test_pdf_shows_the_headline_numbers_and_context(result: AnalysisResult) -> N
     for label, value in formatting.headline_metrics(result):
         assert label in text
         assert value in text
-    assert "Synthetic sample data" in text
+    assert "US industry sample data" in text
     assert "3-month SAIBOR" in text
     assert "not investment advice" in text
     assert "Portfolio versus benchmark" in text
@@ -83,7 +83,7 @@ def test_workbook_sheets_and_values_match_the_result(result: AnalysisResult) -> 
     assert summary["Total return"] == pytest.approx(result.performance.total_return)
     assert summary["Sharpe ratio"] == pytest.approx(result.performance.sharpe_ratio)
     assert summary["Maximum drawdown"] == pytest.approx(result.performance.drawdown.max_drawdown)
-    assert summary["Data source"] == "Synthetic sample data"
+    assert summary["Data source"] == "US industry sample data"
     assert book["Summary"]["B8"].number_format == "0.00%" or any(
         cell.number_format == "0.00%" for row in book["Summary"].iter_rows() for cell in row
     )
@@ -165,10 +165,10 @@ def test_pdf_page_one_reads_in_plain_words(result: AnalysisResult) -> None:
     first = PdfReader(io.BytesIO(build_pdf(result, meta))).pages[0].extract_text()
     assert "Family portfolio review" in first
     assert "Prepared for A. Client" in first
-    assert "returned 7.05% a year" in first  # the plain-language summary
-    assert "Benchmark 7.84%" in first  # benchmark annual return beside the headline figure
+    assert "returned 9.28% a year" in first  # the plain-language summary
+    assert "Benchmark 8.47%" in first  # benchmark annual return beside the headline figure
     assert "Holdings" in first
-    assert "SYN_EQ_US" in first
+    assert "US_TECH" in first
 
 
 def test_pdf_stress_section_uses_the_chosen_fall_and_value(result: AnalysisResult) -> None:
@@ -176,7 +176,7 @@ def test_pdf_stress_section_uses_the_chosen_fall_and_value(result: AnalysisResul
     text = pdf_text(build_pdf(result, META, inputs, ["stress"]))
     assert "one holding falls by 10%" in text
     assert "the market falls by 10%" in text
-    assert "-1,500" in text  # 30% in SYN_EQ_US falling 10% on 50,000
+    assert "-1,500" in text  # 30% in US_TECH falling 10% on 50,000
     assert "Worst calendar weeks" in text
 
 
@@ -186,10 +186,17 @@ def test_workbook_summary_and_stress_sheets_hold_numbers(result: AnalysisResult)
     summary = book["Summary"]
     rows = {r[0].value: [c.value for c in r] for r in summary.iter_rows() if r[0].value}
     assert rows["Metric"][:3] == ["Metric", "Value", "Benchmark"]
-    assert rows["Annualised return"][2] == pytest.approx(0.0784, abs=5e-5)
-    assert rows["SYN_EQ_US"][1] == pytest.approx(0.30)
-    assert any("returned 7.05% a year" in str(cell.value) for cell in summary["A"])
+    assert rows["Annualised return"][2] == pytest.approx(0.0847, abs=5e-5)
+    assert rows["US_TECH"][1] == pytest.approx(0.30)
+    assert any("returned 9.28% a year" in str(cell.value) for cell in summary["A"])
     stress = {r[0].value: [c.value for c in r] for r in book["Stress"].iter_rows() if r[0].value}
     beta = result.benchmark.beta if result.benchmark else math.nan
     assert stress["Portfolio"][3] == pytest.approx(beta * -0.20)
     assert stress["Portfolio"][4] == pytest.approx(beta * -0.20 * 100_000)
+
+
+def test_pdf_margins_carry_only_the_page_number(result: AnalysisResult) -> None:
+    pages = PdfReader(io.BytesIO(build_pdf(result, META, None, ["summary"]))).pages
+    text = "\n".join(page.extract_text() for page in pages)
+    assert "0.2.0" not in text  # no version line in the footer
+    assert text.count("not investment advice") == 1  # once, at the end, without the Assumptions
