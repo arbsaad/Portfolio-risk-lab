@@ -4,17 +4,17 @@
 ![Python 3.12 to 3.15](https://img.shields.io/badge/python-3.12%20to%203.15-blue)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 
-Most people who hold a handful of funds or stocks can see a price chart, but not the things that
-actually matter when markets turn: how far the portfolio has fallen before, how long it took to
-come back, which holding carries most of the risk, and what a bad day might cost. Spreadsheets
-can answer those questions, but they get them wrong in quiet ways, like dividing by the wrong
-number in the Sortino ratio or filling gaps in the data without telling you.
+If you hold a handful of funds or stocks, you can see a price chart. What it won't tell you is how
+far the portfolio has fallen before, how long it took to come back, which holding carries most of
+the risk, or what a bad day might cost. Spreadsheets can answer those questions, but they
+get them wrong in ways you may not notice, like dividing by the wrong number in the Sortino ratio or
+filling gaps in the data without telling you.
 
 Portfolio Risk Lab is a Python library with a small web app on top. You give it prices and
 weights, and it works out returns, volatility, drawdowns, Value at Risk, concentration, how much
 risk each holding contributes, and how the portfolio compares with a benchmark. Every formula is
 written down in [docs/methodology.md](docs/methodology.md) and checked against a worked example
-in the tests. Read the limits near the end before you rely on it.
+in the tests. Please read [the limits](#limits) before you rely on it.
 
 ![The app showing the built-in US sample](screenshots/overview.png)
 
@@ -49,10 +49,10 @@ list starts with a mix of six real funds (SPY, VEA, VWO, IEF, LQD, GLD) you can 
 
 ## What it does
 
-The basics are total and annual return, volatility, the Sharpe and Sortino ratios, and the full
-drawdown picture: the deepest fall, when it started, when it bottomed and when it recovered. On
-top of that it reports the average drawdown, the Ulcer index and the conditional drawdown, along
-with the Calmar, pain and Martin ratios, following Geboers, Depaire and Annaert's 2022 review of
+You get the basics first: total and annual return, volatility, the Sharpe and Sortino ratios, and
+the deepest fall, with the dates it started, bottomed and recovered. It also reports the average
+drawdown, the Ulcer index and the conditional drawdown, along with the Calmar, pain and Martin
+ratios, following Geboers, Depaire and Annaert's 2022 review of
 drawdown measures. Value at Risk and expected shortfall come three ways: straight from history,
 from a normal distribution, and from extreme value theory, which fits the worst tenth of losses
 the way Božović (2020) describes. The last one matters because real losses have fatter tails
@@ -135,15 +135,20 @@ passed 28 of 28 checks on macOS with Python 3.15.
 
 ## Limits
 
-This describes the past and nothing more. VaR and the ratios assume the history you supply is
-representative and that returns are roughly independent from day to day, which real markets
-don't quite honour. Tail figures from less than about a year of daily data are shaky. Trading
-costs are a flat rate on what's traded, with no taxes or market impact, and only long positions
-are supported. Prices are assumed to be adjusted for dividends and splits and in one currency;
-only downloaded prices can be converted. The Monte Carlo projection describes a model fitted to
-your data, not the future. Download and screenshot import have only been tested against fake
-services, and the reports have been checked by reading the files back and in LibreOffice, not in
-Microsoft Excel. The full list is in [docs/methodology.md](docs/methodology.md#15-limitations),
+This describes the past and nothing more.
+
+- VaR and the ratios assume the history you supply is representative and that returns are roughly
+  independent from day to day. Real markets don't quite honour that.
+- Tail figures from less than about a year of daily data are shaky.
+- Trading costs are a flat rate on what's traded, with no taxes or market impact.
+- Only long positions are supported.
+- Your prices should already be adjusted for dividends and splits, and all in one currency. Only
+  downloaded prices can be converted.
+- The Monte Carlo projection describes a model fitted to your data, not the future.
+- I've only tested download and screenshot import against fake services. I've checked the reports by
+  reading the files back and in LibreOffice, but not in Microsoft Excel.
+
+The full list is in [docs/methodology.md](docs/methodology.md#15-limitations),
 and what's planned next is in [docs/roadmap.md](docs/roadmap.md). None of this is investment
 advice.
 
@@ -153,8 +158,8 @@ The sample prices in `src/portfolio_risk/data/sample_prices.csv` are built from 
 [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html),
 using the daily value-weighted returns of the five industry portfolios and of the market, with
 dividends included. The library's files are marked "Copyright Eugene F. Fama and Kenneth R.
-French". They are free to download and widely used in teaching and research, and they are
-credited here; check that notice before any commercial use. `scripts/fetch_sample_data.py`
+French". They are free to download and widely used in teaching and research, so I
+credit them here. Check that notice before any commercial use. `scripts/fetch_sample_data.py`
 rebuilds the file.
 
 Prices from *Search and download* come from Yahoo Finance, whose terms limit them to personal
