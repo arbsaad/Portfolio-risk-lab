@@ -22,7 +22,7 @@ in the tests. Please read [the limits](#limits) before you rely on it.
 
 On a Mac, the easiest way is the download on the
 [latest release](https://github.com/exfps/Portfolio-risk-lab/releases/latest). Get
-`Portfolio-Risk-Lab-1.0.0-mac.zip`, unzip it and double-click `Portfolio Risk Lab.command`. The
+`Portfolio-Risk-Lab-1.1.0-mac.zip`, unzip it and double-click `Portfolio Risk Lab.command`. The
 first time, it sets itself up in its own folder, which takes a minute or two, and then the app
 opens in your browser. You need Python 3.12 or newer from
 [python.org](https://www.python.org/downloads/macos/). Because the launcher isn't signed, macOS
