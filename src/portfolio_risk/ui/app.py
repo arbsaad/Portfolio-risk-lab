@@ -33,7 +33,7 @@ from portfolio_risk.decay import DEFAULT_WINDOWS, parse_windows
 from portfolio_risk.io.validation import infer_periods_per_year
 from portfolio_risk.report import filename
 from portfolio_risk.report.inputs import KEYS, SECTIONS, ReportInputs, unavailable
-from portfolio_risk.returns import REBALANCING
+from portfolio_risk.returns import REBALANCING, wealth_index
 from portfolio_risk.sample_data import BENCHMARK, SOURCE_NOTE, sample_prices, sample_weights
 from portfolio_risk.ui import (
     appearance,
@@ -42,6 +42,7 @@ from portfolio_risk.ui import (
     decay_view,
     formatting,
     market,
+    narrative,
     report_state,
     report_style_panel,
     simulation_view,
@@ -149,7 +150,8 @@ def _sidebar_data_source() -> tuple[str, bytes | None, bytes | None, bool]:
     if mode == SAMPLE:
         st.caption(
             "Real daily returns, 2000 to 2026, of five US industry portfolios and the whole US "
-            "market, from the Kenneth R. French Data Library."
+            "market, from the Kenneth R. French Data Library. These are research portfolios, not "
+            "funds you can buy."
         )
         return mode, None, None, False
     if mode == DOWNLOAD:
@@ -202,10 +204,8 @@ def _read_data(
     return DataChoice(prices, None, sample=False, origin="equal")
 
 
-def _sidebar_settings(
-    prices: pd.DataFrame, sample: bool, preferred: str | None = None
-) -> tuple[AnalysisConfig, str | None, bool]:
-    st.header("Settings")
+def _advanced_settings(prices: pd.DataFrame) -> tuple[int | None, float, list[float], bool]:
+    """Settings most analyses leave alone."""
     inferred = infer_periods_per_year(pd.DatetimeIndex(prices.index)) or 252
     options = list(FREQUENCIES)
     periods = st.selectbox(
@@ -214,9 +214,6 @@ def _sidebar_settings(
         index=options.index(inferred) if inferred in options else 0,
         format_func=lambda value: FREQUENCIES[value],
         help="Annualisation factor. Detected from the dates; change it if it is wrong.",
-    )
-    risk_free = st.number_input(
-        "Risk-free rate (annual, %)", min_value=-99.0, value=0.0, step=0.25, format="%.2f"
     )
     st.text_input(
         "Risk-free rate source (optional)",
@@ -237,6 +234,14 @@ def _sidebar_settings(
         default=[95.0, 99.0],
         format_func=lambda value: f"{value:g}",
     )
+    normalise = st.checkbox("Rescale weights that do not sum to 1", value=False)
+    return periods, mar, levels, normalise
+
+
+def _sidebar_settings(
+    prices: pd.DataFrame, sample: bool, preferred: str | None = None
+) -> tuple[AnalysisConfig, str | None, bool]:
+    st.header("Settings")
     choices = [NO_BENCHMARK, *map(str, prices.columns)]
     if preferred in choices:
         default = choices.index(str(preferred))
@@ -261,7 +266,11 @@ def _sidebar_settings(
         help="Basis points of every amount bought or sold when the weights are reset. "
         "10 bp is 0.10%.",
     )
-    normalise = st.checkbox("Rescale weights that do not sum to 1", value=False)
+    risk_free = st.number_input(
+        "Risk-free rate (annual, %)", min_value=-99.0, value=0.0, step=0.25, format="%.2f"
+    )
+    with st.expander("Advanced settings"):
+        periods, mar, levels, normalise = _advanced_settings(prices)
     config = AnalysisConfig(
         periods_per_year=periods if periods is not None else 252,
         risk_free_annual=risk_free / 100.0,
@@ -384,10 +393,10 @@ def _static_table(frame: pd.DataFrame) -> None:
     st.markdown(formatting.html_table(frame), unsafe_allow_html=True)
 
 
-def _weights_editor(data: DataChoice, benchmark: str | None) -> pd.Series:
+def _weights_editor(data: DataChoice, benchmark: str | None, place: Any) -> pd.Series:
     tickers = [str(name) for name in data.prices.columns if str(name) != benchmark]
     frame = weights_frame(tickers, data.weights)
-    with st.expander("Weights"):
+    with place.popover("Weights"):
         edited = st.data_editor(
             frame,
             key=f"weights|{data.origin}|{benchmark}|{'|'.join(frame['ticker'])}",
@@ -403,7 +412,10 @@ def _weights_editor(data: DataChoice, benchmark: str | None) -> pd.Series:
         )
         weights = weights_from_frame(pd.DataFrame(edited))
         total = float(weights.sum(skipna=True))
-        st.caption(f"Weights sum to {total:.4f}. They must sum to 1, or tick the rescale option.")
+        st.caption(
+            f"Weights sum to {total:.4f}. They must sum to 1, or turn on "
+            "rescaling under Advanced settings."
+        )
     return weights
 
 
@@ -466,7 +478,7 @@ def _render_exports(
     missing = unavailable(result, inputs)
     labels = {s.key: s.label for s in SECTIONS}
     options = [k for k in KEYS if k not in missing]
-    with st.expander("Export report (PDF or Excel)"):
+    with st.popover("Export report"):
         contents, look = st.tabs(["Contents and file name", "Look"])
         with contents:
             chosen = st.multiselect(
@@ -504,7 +516,7 @@ def _render_exports(
         if not chosen:
             st.caption("Choose at least one section.")
             return
-        left, right, _ = st.columns([1.3, 1, 4])
+        left, right = st.columns(2)
         with left:
             _offer(
                 "Download PDF report",
@@ -528,16 +540,27 @@ def _comparison_names(inputs: ReportInputs) -> list[str]:
 
 
 def _render_headline(result: AnalysisResult) -> None:
-    for column, (label, value) in zip(
-        st.columns(6), formatting.headline_metrics(result), strict=True
-    ):
-        column.metric(label, value)
+    figures = formatting.headline_metrics(result)
+    compared = formatting.benchmark_headline(result)
+    notes = [f"Benchmark {v}" for v in compared] if compared else [None] * len(figures)
+    for column, (label, value), note in zip(st.columns(6), figures, notes, strict=True):
+        column.metric(label, value, note, delta_color="off", delta_arrow="off")
 
 
-def _render_performance(result: AnalysisResult, palette: theme.Palette) -> None:
-    st.altair_chart(charts.wealth_chart(result.wealth, palette))
+def _render_performance(
+    result: AnalysisResult, palette: theme.Palette, benchmark: str | None
+) -> None:
+    returns = result.benchmark_returns
+    grown = None if returns is None else wealth_index(returns, start=result.start)
+    st.altair_chart(charts.wealth_chart(result.wealth, palette, grown, str(benchmark)))
     st.altair_chart(charts.drawdown_chart(result.drawdowns, palette))
-    _static_table(formatting.drawdown_table(result))
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown("**In plain words**")
+        st.text("\n\n".join(narrative.summary_sentences(result)))
+    with right:
+        st.markdown("**Drawdowns**")
+        _static_table(formatting.drawdown_table(result))
 
 
 def _render_risk(result: AnalysisResult, palette: theme.Palette) -> None:
@@ -587,31 +610,26 @@ def _render_results(
     result: AnalysisResult,
     prices: pd.DataFrame,
     *,
-    sample: bool,
     palette: theme.Palette,
     source: str,
     benchmark: str | None,
+    context: Any,
+    exports: Any,
 ) -> None:
-    if sample:
-        _notice(
-            "Built-in sample: real US industry and market returns (Kenneth R. French Data "
-            "Library). These are research portfolios, not funds you can buy."
-        )
     for note in result.warnings:
         st.warning(note)
-    st.caption(
-        f"{formatting.day(result.start)} to {formatting.day(result.end)}  |  "
-        f"{result.observations} observations  |  "
+    context.caption(
+        f"{source}  \n{formatting.day(result.start)} to {formatting.day(result.end)}  |  "
+        f"{result.observations:,} observations  |  "
         f"{formatting.REBALANCING_SHORT[result.config.rebalancing]}"
         + (f", {result.config.cost_bps:g} bp costs" if result.config.cost_bps else "")
     )
     _render_headline(result)
-    exports = st.container()  # filled after the tabs, which feed it
 
     benchmark_table = formatting.benchmark_table(result)
     ppy = result.config.periods_per_year
     sections: dict[str, Callable[[], None]] = {
-        "Performance": lambda: _render_performance(result, palette),
+        "Performance": lambda: _render_performance(result, palette, benchmark),
         "Risk": lambda: _render_risk(result, palette),
         "Stress": lambda: stress_view.render(result, benchmark),
         "Correlation": lambda: _render_correlation(result, palette),
@@ -631,7 +649,7 @@ def _render_results(
         with tabs[name]:
             if _is_open(tabs[name]):
                 draw()
-    with exports:
+    with exports:  # drawn last because the tabs feed it
         _render_exports(result, prices, benchmark, source, palette)
 
 
@@ -639,12 +657,16 @@ def main() -> None:
     st.set_page_config(page_title="Portfolio Risk Lab", layout="wide")
     look = appearance.current()
     st.markdown(styles.stylesheet(look.palette, look.base_px), unsafe_allow_html=True)
-    st.title("Portfolio Risk Lab")
-    st.caption(f"Performance and risk analytics for a multi-asset portfolio  |  v{__version__}")
+    heading, buttons = st.columns([3, 2], vertical_alignment="center")
+    heading.title("Portfolio Risk Lab")
+    context = heading.empty()  # what is being analysed, once it is known
+    actions = buttons.container(horizontal=True, horizontal_alignment="right", key="actions")
 
     with st.sidebar:
         mode, prices_raw, weights_raw, sort_dates = _sidebar_data_source()
+        settings = st.container()
         appearance.controls()
+        st.caption(f"Version {__version__}")
 
     try:
         data = _read_data(mode, prices_raw, weights_raw, sort_dates)
@@ -659,7 +681,7 @@ def main() -> None:
         )
         st.stop()
 
-    with st.sidebar:
+    with settings:
         try:
             config, benchmark, normalise = _sidebar_settings(
                 data.prices,
@@ -671,7 +693,7 @@ def main() -> None:
             st.stop()
 
     _screenshot_panel(data, benchmark, prices_raw)
-    weights = _weights_editor(data, benchmark)
+    weights = _weights_editor(data, benchmark, actions)
     try:
         result = _analysis(data.prices, weights, config, benchmark, normalise)
     except PortfolioRiskError as error:
@@ -687,10 +709,11 @@ def main() -> None:
     _render_results(
         result,
         data.prices,
-        sample=data.sample,
         palette=look.palette,
         source=sources.get(mode, ""),
         benchmark=benchmark,
+        context=context,
+        exports=actions,
     )
 
 

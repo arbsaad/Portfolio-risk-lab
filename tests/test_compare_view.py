@@ -97,8 +97,8 @@ def test_suggested_weights_are_added_and_compared() -> None:
         assert sum(weights.values()) == pytest.approx(1.0)
     assert len(saved["Equal risk"]) == 3  # equal risk holds every asset
     html = "".join(m.value for m in app.markdown)
-    assert "<th>Minimum risk</th>" in html
-    assert "<th>Equal risk</th>" in html
+    assert ">Minimum risk</th>" in html
+    assert ">Equal risk</th>" in html
 
 
 def test_the_weight_cap_reaches_the_minimum_risk_portfolio() -> None:
@@ -127,8 +127,8 @@ def test_two_portfolios_are_compared_side_by_side() -> None:
     app.multiselect(key="compare_chosen").set_value(["Current weights", "Other"]).run()
     assert not app.exception
     html = "".join(m.value for m in app.markdown)
-    assert "<th>Current weights</th>" in html
-    assert "<th>Other</th>" in html
+    assert ">Current weights</th>" in html
+    assert ">Other</th>" in html
     assert any(h.value == "Key statistics" for h in app.subheader)
 
 
@@ -141,7 +141,7 @@ def test_a_portfolio_with_unknown_holdings_is_skipped_with_a_warning() -> None:
     app.run()
     app.multiselect(key="compare_chosen").set_value(["Current weights", "Gone", "Fine"]).run()
     assert any("ZZZ" in w.value for w in app.warning)
-    assert "<th>Fine</th>" in "".join(m.value for m in app.markdown)
+    assert ">Fine</th>" in "".join(m.value for m in app.markdown)
 
 
 def test_remove_drops_the_portfolio_and_its_selection() -> None:

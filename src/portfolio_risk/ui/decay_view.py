@@ -38,7 +38,7 @@ def badge(rating: str) -> str:
 
 def matrix_html(report: DecayReport) -> str:
     """Statistic by window grid. Every rating carries its text label as well as its colour."""
-    head = "".join(f"<th>{w}-period window</th>" for w in report.windows)
+    head = "".join(f"<th>{w} periods</th>" for w in report.windows)
     rows = []
     for metric in METRICS:
         cells = []

@@ -104,7 +104,7 @@ def test_tab_renders_and_accepts_peers() -> None:
     assert any(h.value == "Key statistics" for h in app.subheader)
     app.multiselect(key="tearsheet_peers").set_value(["A"]).run()
     assert not app.exception
-    assert any("<th>A</th>" in m.value for m in app.markdown)
+    assert any(">A</th>" in m.value for m in app.markdown)
     app.selectbox(key="tearsheet_kind").set_value("Sharpe ratio").run()
     assert not app.exception
     assert not app.info

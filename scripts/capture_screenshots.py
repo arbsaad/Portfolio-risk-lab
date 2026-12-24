@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from fake_provider import serve  # noqa: E402
 from portfolio_risk.sample_data import sample_prices  # noqa: E402
 from portfolio_risk.ui.market import DEFAULT_TICKERS  # noqa: E402
+from portfolio_risk.ui.theme import STREAMLIT_OPTIONS  # noqa: E402
 from portfolio_risk.vision.providers import BASE_URL_OVERRIDE  # noqa: E402
 
 METRICS = '[data-testid="stMetric"]'
@@ -171,7 +172,7 @@ def scene_main(page: Page, url: str, out: Path) -> None:
 
 def scene_export(page: Page, url: str, out: Path) -> None:
     open_app(page, url, "/?pdf=Editorial")
-    page.get_by_text("Export report (PDF or Excel)").click()
+    page.get_by_role("button", name="Export report").click()
     page.wait_for_timeout(1200)
     shoot(page, out, "export-contents.png")
     page.get_by_role("tab", name="Look").click()
@@ -289,10 +290,7 @@ def main() -> int:
     command = [
         sys.executable, "-m", "streamlit", "run", str(ROOT / "scripts" / "demo_app.py"),
         "--server.headless", "true", "--server.port", str(port),
-        "--browser.gatherUsageStats", "false", "--client.toolbarMode", "minimal",
-        "--theme.base", "dark", "--theme.primaryColor", "#2BB3A3",
-        "--theme.backgroundColor", "#0B0C0E", "--theme.secondaryBackgroundColor", "#14161A",
-        "--theme.textColor", "#ECECEC",
+        *(part for name, value in STREAMLIT_OPTIONS.items() for part in (f"--{name}", value)),
     ]  # fmt: skip
     with serve() as fake, tempfile.TemporaryDirectory() as work:
         env = {**os.environ, BASE_URL_OVERRIDE: fake.url}

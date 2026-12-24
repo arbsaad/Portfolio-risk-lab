@@ -176,6 +176,16 @@ def test_every_chart_builds_a_valid_specification(sample_result: AnalysisResult)
         assert chart.to_dict()["$schema"].startswith("https://vega.github.io/schema/vega-lite/")
 
 
+def test_wealth_chart_keeps_a_benchmark_called_portfolio_apart(
+    sample_result: AnalysisResult,
+) -> None:
+    wealth = sample_result.wealth
+    spec = charts.wealth_chart(wealth, benchmark=wealth / 2, benchmark_name="Portfolio").to_dict()
+    colour = spec["layer"][-1]["encoding"]["color"]
+    assert colour["scale"]["domain"] == ["Portfolio", "Portfolio (benchmark)"]
+    assert colour["legend"] is not None
+
+
 def test_heatmap_has_one_cell_per_pair_and_a_bounded_colour_scale(
     sample_result: AnalysisResult,
 ) -> None:
@@ -255,6 +265,13 @@ def test_stylesheet_makes_no_external_requests() -> None:
 
 def test_rgba_converts_hex_colours() -> None:
     assert theme.rgba("#2BB3A3", 0.5) == "rgba(43,179,163,0.5)"
+
+
+def test_html_table_aligns_columns_of_figures_right() -> None:
+    frame = pd.DataFrame({"Asset": ["A", "B"], "Return": ["-1.20%", "n/a"], "Kind": ["x", "1"]})
+    out = formatting.html_table(frame)
+    assert '<th>Asset</th><th class="num">Return</th><th>Kind</th>' in out
+    assert '<td class="num">-1.20%</td>' in out
 
 
 def test_html_table_escapes_cells_and_headers() -> None:
