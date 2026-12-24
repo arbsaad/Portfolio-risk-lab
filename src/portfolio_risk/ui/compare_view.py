@@ -215,7 +215,7 @@ def render(
 def _show(comparison: Comparison, palette: theme.Palette) -> None:
     st.caption(
         f"{formatting.day(comparison.start)} to {formatting.day(comparison.end)}  |  "
-        f"{comparison.observations} observations  |  "
+        f"{comparison.observations:,} observations  |  "
         f"{formatting.REBALANCING_SHORT[comparison.rebalancing]}"
     )
     st.subheader("Key statistics")

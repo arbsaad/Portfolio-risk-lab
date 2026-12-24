@@ -7,14 +7,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-BACKGROUND = "#0B0C0E"
-SURFACE = "#14161A"
-ELEVATED = "#1B1E24"  # cards sitting on the surface
-BORDER = "#272B32"
-TEXT = "#ECECEC"
-MUTED = "#9AA1AB"
-GRID = "#23262B"
-AXIS = "#3A3E45"
+BACKGROUND = "#111113"
+SURFACE = "#18181A"
+ELEVATED = "#222225"  # cards sitting on the surface
+BORDER = "#2A2A2D"
+TEXT = "#EDEDED"
+MUTED = "#A1A1A6"
+GRID = "#262629"
+AXIS = "#3F3F44"
 ACCENT = "#2BB3A3"  # teal: the primary accent
 ACCENT_BRIGHT = "#5ED3C4"  # teal for hover and highlights
 GOLD = "#C9A96E"  # champagne: used sparingly, for small details only
@@ -160,6 +160,7 @@ STREAMLIT_OPTIONS: dict[str, str] = {
     "theme.backgroundColor": BACKGROUND,
     "theme.secondaryBackgroundColor": SURFACE,
     "theme.textColor": TEXT,
+    "theme.font": "Inter, sans-serif",  # embedded by styles.py; without it widgets use another font
     "client.toolbarMode": "minimal",
     "browser.gatherUsageStats": "false",
     "server.showEmailPrompt": "false",  # a first run would otherwise wait for input in the terminal

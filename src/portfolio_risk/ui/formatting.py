@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import html
 import math
-from collections.abc import Hashable
+import re
+from collections.abc import Hashable, Iterable
 from typing import cast
 
 import pandas as pd
@@ -38,18 +39,31 @@ REBALANCING_SHORT = {
 }
 
 
+_NUMBER = re.compile(r"[+-]?\d|n/a$|-$")
+
+
+def _is_numeric(column: pd.Series) -> bool:
+    """Whether most cells read as figures or dates, so the column should align right."""
+    return len(column) > 0 and sum(bool(_NUMBER.match(str(v))) for v in column) * 2 > len(column)
+
+
 def html_table(frame: pd.DataFrame) -> str:
     """A small read-only table as escaped HTML.
 
     Streamlit's own table and dataframe elements each pull in several hundred kilobytes of
     script on first use; a plain HTML table does not, and these tables are tiny.
     """
-    head = "".join(f"<th>{html.escape(str(c))}</th>" for c in frame.columns)
-    rows = "".join(
-        "<tr>" + "".join(f"<td>{html.escape(str(v))}</td>" for v in row) + "</tr>"
-        for row in frame.itertuples(index=False, name=None)
-    )
-    return f'<table class="tbl"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>'
+    marks = [' class="num"' if _is_numeric(frame.iloc[:, i]) else "" for i in range(frame.shape[1])]
+
+    def line(tag: str, values: Iterable[object]) -> str:
+        cells = zip(marks, values, strict=True)
+        body = "".join(f"<{tag}{mark}>{html.escape(str(v))}</{tag}>" for mark, v in cells)
+        return f"<tr>{body}</tr>"
+
+    head = line("th", frame.columns)
+    rows = "".join(line("td", row) for row in frame.itertuples(index=False, name=None))
+    kind = "tbl pair" if frame.shape[1] == 2 else "tbl"
+    return f'<table class="{kind}"><thead>{head}</thead><tbody>{rows}</tbody></table>'
 
 
 def risk_free_note(source: str) -> str:

@@ -4,9 +4,10 @@
 [theme]
 base = "dark"
 primaryColor = "#2BB3A3"
-backgroundColor = "#0B0C0E"
-secondaryBackgroundColor = "#14161A"
-textColor = "#ECECEC"
+backgroundColor = "#111113"
+secondaryBackgroundColor = "#18181A"
+textColor = "#EDEDED"
+font = "Inter, sans-serif"
 
 [client]
 toolbarMode = "minimal"

@@ -6,6 +6,20 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The benchmark's figure under each headline figure, and the benchmark as a grey line on the
+  growth chart.
+- The plain-language summary from the PDF report, in the Performance tab.
+
+### Changed
+
+- A quieter look: neutral greys, one typeface, no glows or gradients behind the page, sentence-case
+  labels and right-aligned figures in tables. Colour is kept for charts, ratings and the selection.
+- *Weights* and *Export report* are buttons beside the title, so the results start higher up.
+- Settings that rarely change moved into *Advanced settings* in the sidebar.
+- The risk contribution chart uses horizontal bars, largest first.
+
 ## [1.0.0] - 2026-12-15
 
 The first release. On a Mac, download `Portfolio-Risk-Lab-1.0.0-mac.zip` from the

@@ -13,10 +13,11 @@ Install with `python -m pip install -e ".[app]"` and run `portfolio-risk-lab` (o
    and, optionally, a weights file (equal weights if omitted). The *Need a template?* section
    downloads files in the right shape. Tick *Sort dates if out of order* if your file runs
    newest first.
-2. **Settings.** Periods per year is detected from the dates; change it if the warning says it
-   does not fit. Set the risk-free rate, the minimum acceptable return for Sortino and the VaR
-   confidence levels. Choose a benchmark column to compare against; it is excluded from the
-   portfolio.
+2. **Settings.** Choose a benchmark column to compare against (it is excluded from the
+   portfolio), how often to rebalance, the trading cost and the risk-free rate. *Advanced
+   settings* holds the rest: periods per year, which is detected from the dates (change it if the
+   warning says it does not fit), a note on where the risk-free rate came from, the minimum
+   acceptable return for Sortino, the VaR confidence levels and the rescale option.
    *Search and download* (needs `pip install -e ".[data]"`; the option is hidden without it)
    fetches adjusted prices from Yahoo Finance: search by name, add tickers (full Yahoo symbols such as `AAPL` or `2222.SR`), choose
    the dates and press *Download prices*. Markets that trade on different days are aligned either
@@ -25,17 +26,19 @@ Install with `python -m pip install -e ".[app]"` and run `portfolio-risk-lab` (o
    produce a warning. A ticker with no reported currency, or one quoted in a minor unit, is
    refused rather than guessed. Yahoo data is for personal use and the library is
    unofficial, so check every ticker, its currency and its dates before relying on the result.
-3. **Weights.** Open the *Weights* section to edit them. They must sum to 1, or tick *Rescale
-   weights that do not sum to 1*.
-4. **Results.** Headline figures sit above tabs: Performance, Risk, Stress, Correlation,
+3. **Weights.** Press *Weights* at the top right to edit them. They must sum to 1, or tick
+   *Rescale weights that do not sum to 1* under *Advanced settings*.
+4. **Results.** Headline figures, each with the benchmark's figure beneath it, sit above tabs: Performance, Risk, Stress, Correlation,
    Benchmark (only when a benchmark is chosen), Tearsheet, Compare, Monte Carlo, Alpha Decay and Assumptions.
+   Performance draws the portfolio with the benchmark as a grey line behind it, and sums up the
+   result in a few plain sentences.
    Tabs draw only when opened, so the page stays light. Problems with your files appear as a
    red message that names the line, column or date at fault. The analysis tabs are described
    under [The analysis tabs](#the-analysis-tabs).
 
    Under *Search and download*, *Default list* lets you tick stocks or index funds and add them
    to the ticker box. It is a convenience list, not a recommendation.
-5. **Export.** *Export report (PDF or Excel)* sits under the headline figures. See
+5. **Export.** *Export report*, at the top right, makes a PDF or an Excel file. See
    [Exporting a report](#exporting-a-report).
 6. **Appearance.** The *Appearance* section in the sidebar offers four presets, a custom accent
    colour, three text sizes, *Chart lines* (Standard, or Colour-blind safe, which also gives each
@@ -81,7 +84,7 @@ Uploaded files stay in memory for the session and are not saved.
 
 ### Exporting a report
 
-Open *Export report (PDF or Excel)*.
+Press *Export report* at the top right.
 
 1. **Contents and file name.** Choose the sections. Summary, performance, risk, stress tests,
    correlation, benchmark (if chosen), classic tearsheet, alpha decay and assumptions are always

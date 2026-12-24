@@ -53,7 +53,10 @@ def test_sample_data_renders_every_section() -> None:
     assert metrics["Total return"] == "977.75%"
     assert metrics["Sharpe"] == "0.57"
     assert metrics["Max drawdown"] == "-50.15%"
-    assert any("Kenneth R. French" in block.value for block in app.markdown)
+    assert any("Kenneth R. French" in block.value for block in app.caption)
+    beneath = {metric.label: metric.delta for metric in app.metric}
+    assert beneath["Annualised return"] == "Benchmark 8.47%"
+    assert any("Over 26.8 years" in block.value for block in app.text)
 
 
 def test_the_entry_point_for_hosted_deployments_runs_the_same_app() -> None:
@@ -76,6 +79,7 @@ def test_removing_the_benchmark_hides_the_benchmark_tab_and_keeps_the_sample_wor
     selectbox(app, "Benchmark").set_value("None").run()
     assert not app.exception
     assert not app.error
+    assert not any(metric.delta for metric in app.metric)
     assert "Benchmark" not in [tab.label for tab in app.tabs if tab.label not in EXPORT_TABS]
 
 

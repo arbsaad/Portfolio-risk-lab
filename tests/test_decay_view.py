@@ -21,8 +21,8 @@ def test_matrix_has_one_row_per_statistic_and_one_column_per_window() -> None:
     report = alpha_decay(returns(), periods_per_year=252, windows=(21, 63))
     html = decay_view.matrix_html(report)
     assert html.count("<tr>") == 1 + len(METRICS)
-    assert "21-period window" in html
-    assert "63-period window" in html
+    assert "21 periods" in html
+    assert "63 periods" in html
     # colour never stands alone: every badge also says its rating in words
     assert html.count('class="badge') == len(report.cells)
     assert any(word in html for word in ("Excellent", "Good", "Warning", "Critical"))
@@ -75,7 +75,7 @@ def test_tab_renders_and_rejects_bad_windows() -> None:
     app = AppTest.from_function(_app, default_timeout=60).run()
     assert not app.exception
     assert any(m.label == "Healthy" for m in app.metric)
-    assert any("21-period window" in m.value for m in app.markdown)
+    assert any("21 periods" in m.value for m in app.markdown)
 
     app.text_input(key="decay_windows").set_value("abc").run()
     assert not app.exception

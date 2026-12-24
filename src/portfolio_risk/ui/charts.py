@@ -17,14 +17,17 @@ alt.data_transformers.disable_max_rows()
 
 Chart = alt.Chart | alt.LayerChart
 _HEIGHT = 260
+_MAIN_HEIGHT = 320  # the growth chart leads; everything else is smaller
 _FONT = "Inter, system-ui, sans-serif"
 _PAD = {"left": 4, "right": 18, "top": 6, "bottom": 4}
 _DATE_AXIS = alt.Axis(format="%b %Y", tickCount=7, labelOverlap=True)
+_VALUE_AXIS = alt.Axis(minExtent=52)  # same width as the drawdown axis, so the dates line up
 
 
 def _styled(chart: alt.Chart | alt.LayerChart | alt.FacetChart, p: theme.Palette) -> Chart:
     styled = (
-        chart.configure_view(strokeWidth=0)
+        chart.properties(background=p.background)  # else Streamlit paints the default theme's
+        .configure_view(strokeWidth=0)
         .configure_axis(
             gridColor=p.grid,
             gridDash=[2, 4],
@@ -63,28 +66,58 @@ def _time_series(series: pd.Series, column: str) -> pd.DataFrame:
     return pd.DataFrame({"date": pd.DatetimeIndex(series.index), column: series.to_numpy()})
 
 
-def wealth_chart(wealth: pd.Series, p: theme.Palette = theme.DEFAULT) -> Chart:
-    """Growth of 1 invested at the start."""
+def wealth_chart(
+    wealth: pd.Series,
+    p: theme.Palette = theme.DEFAULT,
+    benchmark: pd.Series | None = None,
+    benchmark_name: str = "Benchmark",
+) -> Chart:
+    """Growth of 1 as a filled line, with the benchmark, if any, as a grey line behind it."""
     frame = _time_series(wealth, "value")
-    chart = (
-        alt.Chart(frame)
-        .mark_area(
-            line={"color": p.accent, "strokeWidth": 2},
-            color=_fade(p.accent, 0.32, 0.0),
-            interpolate="monotone",
+    names = ["Portfolio"]
+    lows, highs = [float(wealth.min())], [float(wealth.max())]
+    if benchmark is not None:
+        # A price column may itself be called "Portfolio"; the legend needs two different names.
+        names.append(
+            benchmark_name if benchmark_name != names[0] else f"{benchmark_name} (benchmark)"
         )
-        .encode(
-            x=alt.X("date:T", title=None, axis=_DATE_AXIS),
-            y=alt.Y("value:Q", title="Growth of 1", scale=alt.Scale(zero=False), stack=None),
-            y2=alt.value(_HEIGHT),
-            tooltip=[
-                alt.Tooltip("date:T", title="Date"),
-                alt.Tooltip("value:Q", title="Value", format=".4f"),
-            ],
-        )
-        .properties(height=_HEIGHT, width="container")
+        lows.append(float(benchmark.min()))
+        highs.append(float(benchmark.max()))
+    scale = alt.Scale(domain=[min(lows), max(highs)], nice=True, zero=False)
+    y = alt.Y("value:Q", title="Growth of 1", scale=scale, stack=None, axis=_VALUE_AXIS)
+    x = alt.X("date:T", title=None, axis=_DATE_AXIS)
+    colour = alt.Color(
+        "series:N",
+        scale=alt.Scale(domain=names, range=[p.accent, p.muted][: len(names)]),
+        legend=alt.Legend(orient="top-left", title=None, labelColor=p.text, symbolType="stroke")
+        if len(names) > 1
+        else None,
     )
-    return _styled(chart, p)
+    tooltip = [
+        alt.Tooltip("date:T", title="Date"),
+        alt.Tooltip("series:N", title="Series"),
+        alt.Tooltip("value:Q", title="Value", format=".2f"),
+    ]
+    fill = (
+        alt.Chart(frame)
+        .mark_area(color=_fade(p.accent, 0.22, 0.0), clip=True)
+        .encode(x=x, y=y, y2=alt.value(_MAIN_HEIGHT))
+    )
+    layers: list[alt.Chart] = [fill]
+    if benchmark is not None:
+        layers.append(
+            alt.Chart(_time_series(benchmark, "value").assign(series=names[1]))
+            .mark_line(strokeWidth=1.25)
+            .encode(x=x, y=y, color=colour, tooltip=tooltip)
+        )
+    layers.append(
+        alt.Chart(frame.assign(series=names[0]))
+        .mark_line(strokeWidth=2)
+        .encode(x=x, y=y, color=colour, tooltip=tooltip)
+    )
+    return _styled(
+        alt.layer(*layers).properties(height=_MAIN_HEIGHT, width="container", padding=_PAD), p
+    )
 
 
 def drawdown_chart(drawdowns: pd.Series, p: theme.Palette = theme.DEFAULT) -> Chart:
@@ -98,13 +131,13 @@ def drawdown_chart(drawdowns: pd.Series, p: theme.Palette = theme.DEFAULT) -> Ch
         )
         .encode(
             x=alt.X("date:T", title=None, axis=_DATE_AXIS),
-            y=alt.Y("drawdown:Q", title="Drawdown", axis=alt.Axis(format="%")),
+            y=alt.Y("drawdown:Q", title="Drawdown", axis=alt.Axis(format="%", minExtent=52)),
             tooltip=[
                 alt.Tooltip("date:T", title="Date"),
                 alt.Tooltip("drawdown:Q", title="Drawdown", format=".2%"),
             ],
         )
-        .properties(height=_HEIGHT, width="container", padding=_PAD)
+        .properties(height=180, width="container", padding=_PAD)
     )
     return _styled(chart, p)
 
@@ -113,19 +146,24 @@ def risk_contribution_chart(contributions: pd.Series, p: theme.Palette = theme.D
     """Each asset's share of portfolio variance. Negative shares are drawn in the loss colour."""
     names = [str(name) for name in contributions.index]
     frame = pd.DataFrame({"asset": names, "share": contributions.to_numpy()})
+    height = max(120, 32 * len(names))
     chart = (
         alt.Chart(frame)
-        .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4, opacity=0.92)
+        .mark_bar(cornerRadiusEnd=4, height=16)
         .encode(
-            x=alt.X("asset:N", sort=names, title=None, axis=alt.Axis(labelAngle=-30)),
-            y=alt.Y("share:Q", title="Share of portfolio variance", axis=alt.Axis(format="%")),
+            y=alt.Y("asset:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220)),
+            x=alt.X(
+                "share:Q",
+                title="Share of portfolio variance",
+                axis=alt.Axis(format="%", tickCount=5),
+            ),
             color=alt.condition(alt.datum.share < 0, alt.value(p.negative), alt.value(p.accent)),
             tooltip=[
                 alt.Tooltip("asset:N", title="Asset"),
                 alt.Tooltip("share:Q", title="Share", format=".1%"),
             ],
         )
-        .properties(height=_HEIGHT, width="container")
+        .properties(height=height, width="container", padding=_PAD)
     )
     return _styled(chart, p)
 
