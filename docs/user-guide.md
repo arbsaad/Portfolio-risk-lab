@@ -1,6 +1,6 @@
 # User guide
 
-This guide covers the library and the Streamlit interface (version 1.0.0).
+This guide covers the library and the Streamlit interface (version 1.1.0).
 
 ## The interface
 

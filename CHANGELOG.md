@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
+A calmer interface that puts the benchmark next to your results. The calculations are unchanged.
+
 ### Added
 
 - The benchmark's figure under each headline figure, and the benchmark as a grey line on the
